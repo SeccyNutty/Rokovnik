@@ -89,7 +89,7 @@ Oznake u tablicama:
 | Predmemorija javnih upita s poništavanjem pri objavi | Lokalno | drugo otvaranje stranice: 0 upita prema bazi |
 | Traka napretka pri navigaciji, gumbi s trenutnom reakcijom | Lokalno | |
 | Keepalive (GitHub Actions) | Lokalno | treba varijablu `SITE_URL` u GitHubu |
-| Testovi: 75 testova logike, 63 testa u pregledniku, smoke provjera | Lokalno | `pnpm test`, `pnpm test:e2e`, `pnpm smoke <adresa>` |
+| Testovi: 78 testova logike, 65 testova u pregledniku, smoke provjera | Lokalno | `pnpm test`, `pnpm test:e2e`, `pnpm smoke <adresa>` |
 | Test točnosti čitanja: 27 mailova, 36 stavki | Lokalno | `pnpm tocnost`; osnovna razina bez AI-ja 53 % stavki, AI još nije izmjeren |
 | CI na GitHubu (lint, tipovi, testovi, build, e2e) | Lokalno | |
 
