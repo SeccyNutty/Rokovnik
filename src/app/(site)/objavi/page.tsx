@@ -12,7 +12,7 @@ export default function PublishPage() {
       <div className="pagehead">
         <h1>Objava je običan mail</h1>
         <p className="lead">
-          Bez novog računa i bez obrasca. Obavijest koju ionako šalješ svojim članovima pošalji i ovamo, a {APP_NAME} iz nje sam pročita događaj i rokove.
+          Bez novog računa i bez obrasca. Obavijest koju ionako šalješ svojim članovima pošalji i ovamo, a {APP_NAME} iz nje sama pročita događaj i rokove.
         </p>
       </div>
       <div className="paper">

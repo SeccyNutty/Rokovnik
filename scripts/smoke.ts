@@ -1,6 +1,6 @@
 /**
  * Brza provjera objavljene stranice (samo čita, ništa ne mijenja):
- *   pnpm smoke https://rokovnikhr.netlify.app
+ *   pnpm smoke https://<adresa-stranice>
  * Provjerava da sve javne stranice, kalendari, API i widget odgovaraju, i mjeri koliko brzo.
  * Izlazni kôd 1 ako nešto ne radi, pa se može koristiti i u automatizaciji.
  */
@@ -16,7 +16,7 @@ const header = (name: string, part: string) => (res: Response) =>
 
 async function timed(path: string): Promise<{ res: Response; body: string; ms: number }> {
   const t = performance.now();
-  const res = await fetch(base + path, { redirect: "manual", headers: { "user-agent": "rokovnik-smoke" } });
+  const res = await fetch(base + path, { redirect: "manual", headers: { "user-agent": "visenda-smoke" } });
   const body = await res.text();
   return { res, body, ms: Math.round(performance.now() - t) };
 }
@@ -24,7 +24,7 @@ async function timed(path: string): Promise<{ res: Response; body: string; ms: n
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 async function main() {
-  console.log(`\nRokovnik smoke: ${base}\n`);
+  console.log(`\nVisenda smoke: ${base}\n`);
   let failed = 0;
   const row = (ok: boolean, name: string, info: string) => console.log(`${ok ? "  OK  " : " GREŠKA"}  ${name.padEnd(34)} ${info}`);
 
@@ -56,7 +56,7 @@ async function main() {
   }
 
   const checks: Check[] = [
-    { name: "naslovnica", path: "/", expect: contains("Rokovnik") },
+    { name: "naslovnica", path: "/", expect: contains("Visenda") },
     { name: "moj kalendar", path: "/moj", expect: contains("Moj kalendar") },
     { name: "kako objaviti", path: "/objavi", expect: contains("Objava je običan mail") },
     { name: "privatnost", path: "/privatnost" },

@@ -13,7 +13,7 @@ export function WidgetBuilder({ origin, slug, name }: { origin: string; slug: st
   const [boja, setBoja] = useState("");
 
   const { code, iframeCode, previewSrc } = useMemo(() => {
-    const attrs = [`data-rokovnik="${slug}"`];
+    const attrs = [`data-visenda="${slug}"`];
     const q = new URLSearchParams();
     const set = (attr: string, key: string, value: string) => {
       attrs.push(`data-${attr}="${value}"`);

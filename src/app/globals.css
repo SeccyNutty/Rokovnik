@@ -1,7 +1,7 @@
 /*
-  Rokovnik: stranica planera.
+  Visenda: stranica planera.
   Plava tinta za događaje, crvena olovka za rokove, žuti marker za današnji dan,
-  tanke crte kao u rokovniku. Jedno pismo (Archivo) u dvije širine:
+  tanke crte kao u papirnatom rokovniku. Jedno pismo (Archivo) u dvije širine:
   suženo za datume i naslove, normalno za tekst.
 */
 
@@ -87,7 +87,17 @@ p { margin: 0 0 12px; }
   letter-spacing: 0.005em;
 }
 .brand:hover { color: var(--ink); }
-/* Crvena vrpca za označavanje stranice, kao u rokovniku. */
+/* Slogan uz ime, samo na širem ekranu. */
+.brand__tag {
+  margin-left: 12px;
+  font-size: 14px;
+  font-weight: 450;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+@media (max-width: 959px) { .brand__tag { display: none; } }
+/* Crvena vrpca: označava ono što vrijedi posjetiti, kao straničnik u knjizi. */
 .brand::before {
   content: "";
   position: absolute;

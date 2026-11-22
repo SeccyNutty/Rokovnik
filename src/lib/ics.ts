@@ -104,7 +104,7 @@ function eventLines(i: IcsItem, baseUrl: string): string[] {
   const lines = [
     "BEGIN:VEVENT",
     // UID ne ovisi o domeni: promjena adrese aplikacije ne smije duplicirati događaje pretplatnicima.
-    `UID:${i.id}@rokovnik`,
+    `UID:${i.id}@visenda`,
     `DTSTAMP:${utcStamp(i.updatedAt)}`,
     `LAST-MODIFIED:${utcStamp(i.updatedAt)}`,
     `SEQUENCE:${i.sequence}`,

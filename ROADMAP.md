@@ -1,6 +1,8 @@
-# Rokovnik: stanje i plan
+# Visenda: stanje i plan
 
-Stanje: 18. 11. 2026. Objavljeno na https://rokovnikhr.netlify.app (Netlify + Supabase + Resend + Claude API).
+Stanje: 22. 11. 2026. Objavljeno na https://rokovnikhr.netlify.app (Netlify + Supabase + Resend + Claude API). Nakon promjene imena na Netlifyju adresa je https://visenda.netlify.app (DEPLOY.md, korak 8).
+
+**Ime:** Visenda, lat. „ono što vrijedi posjetiti” (ranije Rokovnik, prije toga Publish.me).
 
 ## Sažetak
 
@@ -102,43 +104,44 @@ Mjerenje je pokazalo da sama aplikacija nije spora: poslužitelj stranicu složi
 
 Napravljeno: predmemorija upita s trenutnim poništavanjem (1., 3.), usporedni upiti, isključen suvišni prefetch (4.), keepalive (2.), indeks za kalendar zajednice, traka napretka i gumbi koji odmah reagiraju.
 
-**Ostaje na tebi (najveći preostali dobitak):** premjestiti funkcije u Frankfurt i uključiti keepalive. Koraci su u [DEPLOY.md](DEPLOY.md), odjeljak „Brzina”. Stvarni učinak izmjeri s `pnpm smoke https://rokovnikhr.netlify.app` prije i poslije.
+**Ostaje na tebi (najveći preostali dobitak):** premjestiti funkcije u Frankfurt i uključiti keepalive. Koraci su u [DEPLOY.md](DEPLOY.md), odjeljak „Brzina”. Stvarni učinak izmjeri s `pnpm smoke https://visenda.netlify.app` prije i poslije.
 
 ## Što još treba
 
 ### Sada (tvoji koraci)
 
-1. **Google prijava** (DEPLOY.md, korak 7) i `APP_URL` na Netlifyju.
-2. **Test točnosti**: `pnpm tocnost` (izravno), zatim `pnpm tocnost posalji` i `provjeri` na objavljenoj stranici. Ako je točnost slaba na nekoj vrsti mailova, popravljamo upute AI-ju i ponavljamo.
-3. **Regija funkcija i keepalive** (DEPLOY.md, „Brzina”).
-4. **Stvori prve tematske zajednice** u `/admin` → *Tematske zajednice* (npr. Stipendije, Natječaji i EU fondovi, Cjeloživotno obrazovanje).
-5. **Provjeri DMARC domene `fsb.unizg.hr`.** Ako ga nema, okružnice poslane izravno s FSB-a čekat će ručnu odluku; tada za tu zajednicu uključi blažu provjeru ili ih prosljeđuj sa svoje adrese.
+1. **Promjena imena na vanjskim uslugama** (DEPLOY.md, korak 8): Netlify, odmah zatim webhook u Resendu, `APP_URL`, GitHub.
+2. **Google prijava** (DEPLOY.md, korak 7) i `APP_URL` na Netlifyju.
+3. **Test točnosti**: `pnpm tocnost` (izravno), zatim `pnpm tocnost posalji` i `provjeri` na objavljenoj stranici. Ako je točnost slaba na nekoj vrsti mailova, popravljamo upute AI-ju i ponavljamo.
+4. **Regija funkcija i keepalive** (DEPLOY.md, „Brzina”).
+5. **Stvori prve tematske zajednice** u `/admin` → *Tematske zajednice* (npr. Stipendije, Natječaji i EU fondovi, Cjeloživotno obrazovanje).
+6. **Provjeri DMARC domene `fsb.unizg.hr`.** Ako ga nema, okružnice poslane izravno s FSB-a čekat će ručnu odluku; tada za tu zajednicu uključi blažu provjeru ili ih prosljeđuj sa svoje adrese.
 
 ### Prije razgovora s FSB-om
 
-6. **Proći cijeli tok na produkciji**: prijava, Moj kalendar, praćenje, račun organizacije, widget na probnoj stranici, pretplata u Google i Apple kalendaru.
-7. **Dopuštenje FSB-a** za javnu objavu okružnica (dio je interan).
+7. **Proći cijeli tok na produkciji**: prijava, Moj kalendar, praćenje, račun organizacije, widget na probnoj stranici, pretplata u Google i Apple kalendaru.
+8. **Dopuštenje FSB-a** za javnu objavu okružnica (dio je interan).
 
 ### Prije javnog lansiranja
 
-8. **Vlastita domena** (`rokovnik.hr` ili slična): web adresa, adresa za objave i slanje povratnih poruka organizacijama.
-9. **Uređivanje objave** u administraciji i na stranici organizacije (danas: sakrij ili pošalji ispravak mailom).
-10. **Sigurnosne kopije baze** (besplatni Supabase ih nema) i praćenje grešaka.
-11. **Privatnost i uvjeti**: pravni pregled teksta, obrada osobnih podataka iz mailova, brisanje na zahtjev.
+9. **Vlastita domena** (`visenda.hr` ili slična): web adresa, adresa za objave i slanje povratnih poruka organizacijama.
+10. **Uređivanje objave** u administraciji i na stranici organizacije (danas: sakrij ili pošalji ispravak mailom).
+11. **Sigurnosne kopije baze** (besplatni Supabase ih nema) i praćenje grešaka.
+12. **Privatnost i uvjeti**: pravni pregled teksta, obrada osobnih podataka iz mailova, brisanje na zahtjev.
 
 ### Kasnije
 
-12. Podsjetnici pred rok mailom (sada je moguće jer postoje računi). Tjedni sažeci mailom nisu u planu.
-13. Sučelje na engleskom.
-14. Objava događaja kroz obrazac na stranici organizacije (uz mail).
-15. Predmemorija stranica na CDN-u kad promet naraste.
-16. Model prihoda (sponzori; besplatno za organizacije koje ne zarađuju).
-17. Obavijest mailom onima koji su tražili organizaciju, kad se ona pridruži (adrese se već spremaju).
-18. **Statistika za organizacije**: pregledi, jedinstveni posjetitelji, povratnici, klikovi na prijavu. Razrada je u odjeljku [Plan: statistika za organizacije](#plan-statistika-za-organizacije). Samo bilježenje vrijedi uključiti ranije od prikaza, jer se pregledi ne mogu naknadno izbrojiti.
+13. Podsjetnici pred rok mailom (sada je moguće jer postoje računi). Tjedni sažeci mailom nisu u planu.
+14. Sučelje na engleskom.
+15. Objava događaja kroz obrazac na stranici organizacije (uz mail).
+16. Predmemorija stranica na CDN-u kad promet naraste.
+17. Model prihoda (sponzori; besplatno za organizacije koje ne zarađuju).
+18. Obavijest mailom onima koji su tražili organizaciju, kad se ona pridruži (adrese se već spremaju).
+19. **Statistika za organizacije**: pregledi, jedinstveni posjetitelji, povratnici, klikovi na prijavu. Razrada je u odjeljku [Plan: statistika za organizacije](#plan-statistika-za-organizacije). Samo bilježenje vrijedi uključiti ranije od prikaza, jer se pregledi ne mogu naknadno izbrojiti.
 
 ## Plan: statistika za organizacije
 
-Cilj: organizacija vidi koliko joj objava na Rokovniku donosi. To joj je mjerilo učinkovitosti, a nama glavni argument zašto da objavljuje kod nas.
+Cilj: organizacija vidi koliko joj objava na Visendi donosi. To joj je mjerilo učinkovitosti, a nama glavni argument zašto da objavljuje kod nas.
 
 ### Što se mjeri po objavi
 
@@ -148,7 +151,7 @@ Cilj: organizacija vidi koliko joj objava na Rokovniku donosi. To joj je mjerilo
 | Jedinstveni posjetitelji | prijavljeni po računu; gosti po anonimnom dnevnom ključu, bez kolačića | gost se broji jednom dnevno, ne kroz više dana |
 | Povratnici | koliko je ljudi objavu otvorilo 1, 2–3 ili 4 i više puta | samo prijavljeni korisnici; organizacija vidi samo raspodjelu |
 | Klik na prijavu | poveznica za prijavu ide preko naše adrese za preusmjeravanje | najbliže stvarnoj prijavi što možemo izmjeriti |
-| Namjera | „Dodaj u Rokovnik”, dodavanje u Google/Outlook/.ics, novi pratitelji zajednice | |
+| Namjera | „Dodaj u Moj kalendar”, dodavanje u Google/Outlook/.ics, novi pratitelji zajednice | |
 | Izvor | naša stranica, widget (s koje domene), tematska zajednica | |
 
 Izvedene brojke:
@@ -158,18 +161,18 @@ Izvedene brojke:
 
 ### Koliko se ljudi stvarno prijavilo
 
-Prijava se odvija na obrascu organizatora, pa je Rokovnik ne vidi. Mogućnosti, od najjednostavnije:
+Prijava se odvija na obrascu organizatora, pa je Visenda ne vidi. Mogućnosti, od najjednostavnije:
 
 1. Brojimo klikove na poveznicu za prijavu.
-2. Poveznici dodajemo `utm_source=rokovnik`, pa organizacija u svojoj analitici vidi koliko je prijava došlo od nas.
-3. Kasnije: vlastiti gumb „Dolazim” ili prijava kroz Rokovnik. Tada broj prijava postaje točan.
+2. Poveznici dodajemo `utm_source=visenda`, pa organizacija u svojoj analitici vidi koliko je prijava došlo od nas.
+3. Kasnije: vlastiti gumb „Dolazim” ili prijava kroz Visendu. Tada broj prijava postaje točan.
 
 ### Privatnost (GDPR)
 
 - Organizacija vidi samo zbirne brojeve, nikad tko je gledao.
 - Brojevi manji od 5 prikazuju se kao „< 5”, da se pojedinac ne može prepoznati.
 - Gosti se broje bez kolačića: ključ je sažetak (hash) IP adrese i preglednika s tajnom koja se mijenja i briše svaki dan. Zato ne treba obavijest o kolačićima. Cijena je da gosta ne možemo pratiti kroz više dana.
-- Praćenje povrataka za prijavljene korisnike opisano je u pravilima privatnosti i može se isključiti u „Moj račun”. Pravnu osnovu provjeriti u sklopu točke 11.
+- Praćenje povrataka za prijavljene korisnike opisano je u pravilima privatnosti i može se isključiti u „Moj račun”. Pravnu osnovu provjeriti u sklopu točke 12.
 - Pojedinačni zapisi čuvaju se 90 dana, nakon toga ostaju samo dnevni zbrojevi.
 - Botovi i unaprijedno učitavanje stranica (prefetch) se ne broje.
 
@@ -179,7 +182,7 @@ Prijava se odvija na obrascu organizatora, pa je Rokovnik ne vidi. Mogućnosti, 
 - Tablica pojedinačnih događaja i tablica dnevnih zbrojeva, obje s RLS-om.
 - Poveznica za prijavu ide kroz `/r/<objava>`: zabilježi klik, pa preusmjeri na obrazac organizatora (`registrationUrl`).
 - Prikaz u `/organizacija`: po objavi brojke i graf kroz vrijeme. Administrator vidi sve organizacije.
-- Mail organizaciji nakon roka ili događaja, npr. „312 pregleda, 190 ljudi, 41 klik na prijavu”. Ovisi o vlastitoj domeni (točka 8).
+- Mail organizaciji nakon roka ili događaja, npr. „312 pregleda, 190 ljudi, 41 klik na prijavu”. Ovisi o vlastitoj domeni (točka 9).
 
 ## Poznata ograničenja
 

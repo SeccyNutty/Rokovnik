@@ -27,7 +27,7 @@ function set(next: Me) {
 }
 
 async function load() {
-  if (!document.cookie.split("; ").some((c) => c.startsWith("rokovnik_prijavljen="))) return set(GUEST);
+  if (!document.cookie.split("; ").some((c) => c.startsWith("visenda_prijavljen="))) return set(GUEST);
   try {
     const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
     const data = (await res.json()) as { user: Me["user"]; prati?: string[]; spremljeno?: string[] };

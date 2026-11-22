@@ -112,7 +112,7 @@ export function CommunitySearch({ communities, row = false }: { communities: Ite
 
       {canRequest && !open ? (
         <p className="note" style={{ margin: "10px 0 0" }}>
-          {shown.length ? `Ne vidiš „${query.trim()}”? ` : "Organizacija još nije u Rokovniku. "}
+          {shown.length ? `Ne vidiš „${query.trim()}”? ` : "Organizacija još nije na Visendi. "}
           <button type="button" className="linkbtn" onClick={openForm}>
             Zatraži da se pridruži
           </button>
@@ -133,7 +133,7 @@ export function CommunitySearch({ communities, row = false }: { communities: Ite
             <>
               <h3>Zatraži da se organizacija pridruži</h3>
               <p className="small muted" style={{ marginTop: 0 }}>
-                Zahtjev ide administratoru Rokovnika, koji kontaktira organizaciju. Za njih je objava jednostavna: šalju obične mailove.
+                Zahtjev ide administratoru Visende, koji kontaktira organizaciju. Za njih je objava jednostavna: šalju obične mailove.
               </p>
               {result && !result.ok ? (
                 <div className="flash flash--err">

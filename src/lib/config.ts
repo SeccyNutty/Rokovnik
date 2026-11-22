@@ -1,6 +1,8 @@
-/** Ime sustava mijenja se na jednom mjestu (ili varijablom NEXT_PUBLIC_APP_NAME). */
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Rokovnik";
-export const APP_TAGLINE = "Događaji i rokovi tvojih zajednica na jednom mjestu";
+/** Ime sustava, na jednom mjestu. Latinski: „ono što vrijedi posjetiti”. */
+export const APP_NAME = "Visenda";
+/** Padeži imena za tekstove: „administrator Visende”, „na Visendi”, „u Visendu”. */
+export const APP = { name: APP_NAME, gen: "Visende", dat: "Visendi", acc: "Visendu", loc: "Visendi", ins: "Visendom" } as const;
+export const APP_TAGLINE = "Ono što vrijedi posjetiti";
 export const TZ = "Europe/Zagreb";
 
 export const isProd = process.env.NODE_ENV === "production";
@@ -17,14 +19,14 @@ export function appSecret(): string {
   const s = process.env.APP_SECRET;
   if (s && s.length >= 32) return s;
   if (isProd) throw new Error("APP_SECRET nije postavljen ili je prekratak (najmanje 32 znaka).");
-  return "rokovnik-dev-secret-not-for-production";
+  return "visenda-dev-secret-not-for-production";
 }
 
-/** Lozinka administratora. U razvoju je zadana "rokovnik", u produkciji mora biti postavljena. */
+/** Lozinka administratora. U razvoju je zadana "visenda", u produkciji mora biti postavljena. */
 export function adminPassword(): string | null {
   const p = process.env.ADMIN_PASSWORD;
   if (p) return p;
-  return isProd ? null : "rokovnik";
+  return isProd ? null : "visenda";
 }
 
 /** Google računi koji su administratori (ADMIN_EMAILS, uz ADMIN_EMAIL). */

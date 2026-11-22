@@ -10,7 +10,7 @@ import { LoginPrompt } from "./LoginPrompt";
 import { setSavedLocal, useMe } from "./me";
 
 type External = keyof AddLinks;
-type Choice = External | "rokovnik";
+type Choice = External | "visenda";
 
 const OPTIONS: { key: External; label: string; short: string }[] = [
   { key: "google", label: "Google kalendar", short: "Google kalendar" },
@@ -19,14 +19,14 @@ const OPTIONS: { key: External; label: string; short: string }[] = [
   { key: "office", label: "Microsoft 365", short: "Microsoft 365" },
 ];
 
-const STORAGE_KEY = "rokovnik:kalendar";
+const STORAGE_KEY = "visenda:kalendar";
 
-const CHANGE_EVENT = "rokovnik:kalendar-promjena";
+const CHANGE_EVENT = "visenda:kalendar-promjena";
 
 function readChoice(): Choice | null {
   try {
     const v = window.localStorage.getItem(STORAGE_KEY);
-    return v === "rokovnik" || OPTIONS.some((o) => o.key === v) ? (v as Choice) : null;
+    return v === "visenda" || OPTIONS.some((o) => o.key === v) ? (v as Choice) : null;
   } catch {
     return null;
   }
@@ -42,7 +42,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /**
- * "Dodaj u moj kalendar" za jedan događaj: u Moj kalendar u Rokovniku (traži račun; gost
+ * "Dodaj u moj kalendar" za jedan događaj: u Moj kalendar na Visendi (traži račun; gost
  * dobiva poziv na prijavu putem Googlea) ili u vlastitu kalendarsku aplikaciju (bez računa). Prvi put se bira odredište (dva klika),
  * izbor se pamti pa je svako sljedeće dodavanje jedan klik.
  */
@@ -69,7 +69,7 @@ export function AddToCalendar({ links, itemId }: { links: AddLinks; itemId: stri
     const id = itemId.toLowerCase();
     const next = !saved;
     setSavedLocal(id, next);
-    if (next) remember("rokovnik");
+    if (next) remember("visenda");
     void toggleSavedAction(id, next).then((res) => {
       if (!res.ok || res.on !== next) setSavedLocal(id, !next);
       if (!res.ok && res.reason === "login") setAsk(true);
@@ -84,13 +84,13 @@ export function AddToCalendar({ links, itemId }: { links: AddLinks; itemId: stri
   const inApp = (inList: boolean) => (
     <button type="button" className={saved || inList ? "btn btn--quiet" : "btn"} aria-pressed={saved} onClick={toggleSaved}>
       <IconCalendarPlus />
-      {saved ? "U Mom kalendaru · ukloni" : inList ? "Moj kalendar u Rokovniku" : "Dodaj u Moj kalendar"}
+      {saved ? "U Mom kalendaru · ukloni" : inList ? "Moj kalendar na Visendi" : "Dodaj u Moj kalendar"}
     </button>
   );
 
   return (
     <div className="addcal">
-      {(preferred || choice === "rokovnik" || saved) && !open ? (
+      {(preferred || choice === "visenda" || saved) && !open ? (
         <div className="addcal__row">
           {preferred && !saved ? (
             <a className="btn" {...linkProps(preferred.key)}>
@@ -125,7 +125,7 @@ export function AddToCalendar({ links, itemId }: { links: AddLinks; itemId: stri
           Spremljeno u tvoj račun. <Link href="/moj">Otvori Moj kalendar</Link>
         </p>
       ) : open ? (
-        <p className="addcal__hint">Moj kalendar je ovdje u Rokovniku i traži prijavu. Ostalo otvara tvoju kalendarsku aplikaciju, bez računa.</p>
+        <p className="addcal__hint">Moj kalendar je ovdje na Visendi i traži prijavu. Ostalo otvara tvoju kalendarsku aplikaciju, bez računa.</p>
       ) : null}
       <LoginPrompt
         open={ask}

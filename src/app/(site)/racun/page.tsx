@@ -5,6 +5,7 @@ import { Subscribe } from "@/components/Subscribe";
 import { SubmitButton } from "@/components/SubmitButton";
 import { requireUser } from "@/lib/auth";
 import { baseUrl } from "@/lib/base-url";
+import { APP_NAME } from "@/lib/config";
 import { accountKind, managedCommunities } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +57,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="paper paper--pad">
           <h2 className="aside__title">Moj kalendar u kalendarskoj aplikaciji</h2>
           <p className="note">Jedna pretplata za sve što pratiš i spremiš. Promjene stižu same.</p>
-          <Subscribe baseUrl={origin} feedPath={`/ics/moj.ics?k=${user.feedToken}`} name="Rokovnik: moj kalendar" label="Dodaj u svoj kalendar" block />
+          <Subscribe baseUrl={origin} feedPath={`/ics/moj.ics?k=${user.feedToken}`} name={`${APP_NAME}: moj kalendar`} label="Dodaj u svoj kalendar" block />
           <form action={rotateFeedAction} style={{ marginTop: 12 }}>
             <p className="small muted">Adresa je tajna: tko je ima, vidi tvoj izbor. Ako si je podijelio greškom, zamijeni je.</p>
             <SubmitButton className="btn btn--quiet btn--small" pending="Mijenjam…">

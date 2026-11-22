@@ -5,21 +5,22 @@ import { LECTURE, ORG, WORKSHOP } from "./helpers";
 
 /** Konektor za stranice organizacija: widget.js, okvir za ugradnju i javni JSON API. */
 
-const hostPage = (origin: string, attrs: string) => `<!doctype html><html lang="hr"><body style="margin:0;font-family:sans-serif">
+const hostPage = (origin: string, attrs: string, attr = "data-visenda") => `<!doctype html><html lang="hr"><body style="margin:0;font-family:sans-serif">
   <h1>Stranica organizacije</h1>
-  <script async src="${origin}/widget.js" data-rokovnik="${ORG.slug}" ${attrs}></script>
+  <script async src="${origin}/widget.js" ${attr}="${ORG.slug}" ${attrs}></script>
   <p id="ispod">Tekst ispod kalendara</p></body></html>`;
 
 /** "Tuđa stranica": mali poslužitelj na drugoj adresi (drugi origin) koji ugrađuje widget. */
 let host: Server;
 let hostUrl = "";
 let attrs = "";
-let rokovnik = "";
+let visenda = "";
+let attrName = "data-visenda";
 
 test.beforeAll(async () => {
   host = createServer((_req, res) => {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(hostPage(rokovnik, attrs));
+    res.end(hostPage(visenda, attrs, attrName));
   });
   await new Promise<void>((resolve) => host.listen(0, "127.0.0.1", resolve));
   hostUrl = `http://127.0.0.1:${(host.address() as AddressInfo).port}/`;
@@ -29,11 +30,11 @@ test.afterAll(async () => {
 });
 
 test("widget na tuđoj stranici: kalendar se pojavi i sam prilagodi visinu", async ({ page, baseURL, context }) => {
-  rokovnik = baseURL!;
+  visenda = baseURL!;
   attrs = "";
   await page.goto(hostUrl);
   const frameEl = page.locator("iframe");
-  await expect(frameEl).toHaveAttribute("src", new RegExp(`/ugradi/${ORG.slug}\\?wid=rk-1`));
+  await expect(frameEl).toHaveAttribute("src", new RegExp(`/ugradi/${ORG.slug}\\?wid=vs-1`));
   const frame = page.frameLocator("iframe");
   await expect(frame.getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
   // Početna visina je 420 px; nakon poruke iz okvira mora odgovarati sadržaju.
@@ -48,8 +49,21 @@ test("widget na tuđoj stranici: kalendar se pojavi i sam prilagodi visinu", asy
   expect(popup.url()).toMatch(/\/d\/[0-9a-f-]{36}/);
 });
 
+test("widget: stari atribut data-rokovnik (prijašnje ime) i dalje radi", async ({ page, baseURL }) => {
+  visenda = baseURL!;
+  attrs = "";
+  attrName = "data-rokovnik";
+  try {
+    await page.goto(hostUrl);
+    await expect(page.locator("iframe")).toHaveAttribute("src", new RegExp(`/ugradi/${ORG.slug}\\?wid=vs-1`));
+    await expect(page.frameLocator("iframe").getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
+  } finally {
+    attrName = "data-visenda";
+  }
+});
+
 test("widget postavke: samo rokovi, bez kontrola, tamna tema, mjesec", async ({ page, baseURL }) => {
-  rokovnik = baseURL!;
+  visenda = baseURL!;
   attrs = 'data-vrsta="rokovi" data-kontrole="ne" data-tema="tamna" data-boja="#0a7d4f"';
   await page.goto(hostUrl);
   await expect(page.locator("iframe")).toHaveAttribute("src", /vrsta=rokovi.*kontrole=ne.*tema=tamna.*boja=0a7d4f/);
@@ -67,7 +81,7 @@ test("slaganje koda za ugradnju daje ispravan kôd i pregled", async ({ page, ba
   await page.getByRole("link", { name: "Ugradi ovaj kalendar na svoju stranicu" }).click();
   await expect(page.getByRole("heading", { name: "Ugradi kalendar na svoju stranicu" })).toBeVisible();
   const code = page.getByTestId("widget-code");
-  await expect(code).toHaveText(`<script async src="${baseURL}/widget.js" data-rokovnik="${ORG.slug}"></script>`);
+  await expect(code).toHaveText(`<script async src="${baseURL}/widget.js" data-visenda="${ORG.slug}"></script>`);
   await page.getByLabel("Prikaz", { exact: true }).selectOption("mjesec");
   await page.getByLabel("Što prikazati").selectOption("rokovi");
   await expect(code).toContainText('data-prikaz="mjesec" data-vrsta="rokovi"');

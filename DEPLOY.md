@@ -10,7 +10,7 @@ Ovdje se čuvaju zajednice, objave, primljeni mailovi i zahtjevi. Aplikacija se 
 
 1. Otvori [supabase.com](https://supabase.com) → **Start your project** i prijavi se (može GitHub računom).
 2. **New project**, pa ispuni:
-   - **Name**: `rokovnik`
+   - **Name**: `visenda`
    - **Database Password**: klikni **Generate a password** i **odmah ga spremi** (npr. u upravitelj lozinki). Prikazuje se samo jednom. Ako ga izgubiš, postavi novi u *Project Settings → Database → Database password → Reset*.
    - **Region**: **Central EU (Frankfurt)** — najbliže Hrvatskoj, pa je baza brža.
    - **Plan**: Free.
@@ -63,7 +63,7 @@ Ako želiš lokalno raditi s ugrađenom bazom umjesto sa Supabaseom, samo obriš
 
 Isti `DATABASE_URL` upisuješ i na Netlify (korak 4). Tablice se ondje rade same, jer je `pnpm db:migrate` dio build naredbe u `netlify.toml`.
 
-**Besplatni plan:** 500 MB baze i bez automatskih sigurnosnih kopija. Za Rokovnik je 500 MB i više nego dovoljno (tekst objava), ali kopije napravi sam prije širenja: *Database → Backups* nudi preuzimanje, ili lokalno `pg_dump "$DATABASE_URL" > kopija.sql`.
+**Besplatni plan:** 500 MB baze i bez automatskih sigurnosnih kopija. Za Visendu je 500 MB i više nego dovoljno (tekst objava), ali kopije napravi sam prije širenja: *Database → Backups* nudi preuzimanje, ili lokalno `pg_dump "$DATABASE_URL" > kopija.sql`.
 
 ## 2. AI za čitanje mailova: Anthropic ili Gemini
 
@@ -98,7 +98,7 @@ Registriraj se **e-mail adresom na koju želiš primati zahtjeve za nove zajedni
 | `INBOUND_ADDRESS` | iz koraka 3 |
 | `ADMIN_EMAIL` | tvoja adresa (ista kao Resend račun) |
 | `RESEND_WEBHOOK_SECRET` | dodaješ nakon koraka 5 |
-| `APP_URL` | javna adresa, npr. `https://rokovnikhr.netlify.app` (sve poveznice u mailovima i prijava grade se od nje) |
+| `APP_URL` | javna adresa, npr. `https://visenda.netlify.app` (sve poveznice u mailovima i prijava grade se od nje) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | iz koraka 7 (računi) |
 | `ADMIN_EMAILS` | Google adrese administratora, odvojene zarezom |
 
@@ -128,13 +128,13 @@ Kopiraj **Signing secret** (počinje s `whsec_`) u varijablu `RESEND_WEBHOOK_SEC
 
 Bez ovog koraka stranica radi, ali gosti ne mogu otvoriti račun (Moj kalendar, praćenje zajednica), a administracija radi samo s lozinkom.
 
-1. Otvori [Google Cloud Console](https://console.cloud.google.com/) i napravi projekt (npr. „Rokovnik”).
+1. Otvori [Google Cloud Console](https://console.cloud.google.com/) i napravi projekt (npr. „Visenda”).
 2. **Google Auth Platform** (u starijem izborniku: *APIs & Services → OAuth consent screen*):
-   - naziv aplikacije „Rokovnik”, e-mail za podršku, tip korisnika **External**;
+   - naziv aplikacije „Visenda”, e-mail za podršku, tip korisnika **External**;
    - dozvole (scopes): samo `openid`, `email`, `profile`. To su osnovne dozvole, pa Google aplikaciju ne mora pregledavati;
    - status objave prebaci na **In production**. Dok je u statusu *Testing*, prijaviti se mogu samo adrese upisane kao testni korisnici.
 3. **Clients** (*Credentials → Create credentials → OAuth client ID*), vrsta **Web application**. Pod **Authorized redirect URIs** dodaj:
-   - `https://rokovnikhr.netlify.app/api/auth/google/callback`
+   - `https://visenda.netlify.app/api/auth/google/callback`
    - `http://localhost:3000/api/auth/google/callback` (za lokalni rad)
 4. Kopiraj **Client ID** i **Client secret** u Netlify (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, označi kao tajne) i u `.env.local`.
 5. U `ADMIN_EMAILS` upiši svoju Google adresu. Pokreni novi deploy.
@@ -150,6 +150,19 @@ Provjera: na stranici klikni **Prijava**, prijavi se i otvori **Moj račun**. Uz
 | **Administrator** | adrese iz `ADMIN_EMAILS` | sve: potvrda zajednica, upravitelji, stroga ili blaža provjera pošiljatelja, testni mail (`/admin`) |
 
 Upravitelja dodaješ u `/admin` → zajednica → *Upravitelji*. Ovlasti se provjeravaju u bazi pri svakoj radnji, pa uklanjanje upravitelja ili administratora vrijedi odmah. Lozinka (`ADMIN_PASSWORD`) ostaje kao rezervni ulaz u administraciju.
+
+## 8. Promjena imena: Rokovnik → Visenda
+
+Kôd je već preimenovan. Vanjske usluge treba uskladiti ručno, ovim redom, jer Netlify staru adresu ne preusmjerava na novu:
+
+1. **Netlify**: *Project configuration → General → Project details → Change project name* → `visenda`. Nova adresa je `https://visenda.netlify.app`.
+2. **Odmah zatim Resend**: *Webhooks* → postojeći webhook → promijeni URL u `https://visenda.netlify.app/api/inbound/resend`. Dok to ne napraviš, mailovi stižu na staru adresu i ništa se ne objavljuje. Signing secret ostaje isti.
+3. **Netlify varijable**: `APP_URL` → `https://visenda.netlify.app` (ako je postavljena). `NEXT_PUBLIC_APP_NAME` se više ne koristi i možeš je obrisati. `RESEND_FROM` ne treba mijenjati: ime pošiljatelja sada uvijek dolazi iz koda. Zatim *Deploys → Trigger deploy*.
+4. **Google Cloud** (kad postavljaš prijavu, korak 7): naziv aplikacije „Visenda” i redirect URI s novom adresom.
+5. **GitHub**: *Settings → General → Repository name* → `Visenda`. GitHub stare adrese preusmjerava, ali u Netlifyju provjeri da se sljedeći deploy pokrene. Varijablu `SITE_URL` (keepalive) promijeni na novu adresu.
+6. **Provjera**: `https://visenda.netlify.app/api/health` vraća `"ok": true`, a probni mail se objavi.
+
+Kolačići prijave imaju nova imena, pa se svi (i administrator) jednom moraju ponovno prijaviti.
 
 ## Brzina
 

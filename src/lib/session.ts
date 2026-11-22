@@ -5,9 +5,9 @@ import { sign, safeEqual } from "./tokens";
  * (ime u zaglavlju) i kao dokaz identiteta; ovlasti se pri svakoj osjetljivoj radnji
  * ponovno čitaju iz baze (vidi auth.ts), pa oduzeta uloga prestaje vrijediti odmah.
  */
-export const USER_COOKIE = "rokovnik_sesija";
+export const USER_COOKIE = "visenda_sesija";
 /** Nije tajna: samo govori skriptama u pregledniku da je netko prijavljen (httpOnly kolačić ne vide). */
-export const HINT_COOKIE = "rokovnik_prijavljen";
+export const HINT_COOKIE = "visenda_prijavljen";
 export const USER_SESSION_DAYS = 30;
 export const USER_SESSION_MAX_AGE = USER_SESSION_DAYS * 24 * 3600;
 

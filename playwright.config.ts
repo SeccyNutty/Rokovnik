@@ -52,7 +52,7 @@ export default defineConfig({
       DATABASE_URL: "",
       PGLITE_DIR: ".data/e2e/pglite",
       // Vlastiti prostor predmemorije za svako pokretanje: bez ostataka prijašnjih podataka.
-      ROKOVNIK_CACHE_NS: `e2e-${Date.now()}`,
+      VISENDA_CACHE_NS: `e2e-${Date.now()}`,
       ANTHROPIC_API_KEY: "",
       GEMINI_API_KEY: "",
       LLM_PROVIDER: "",
@@ -61,7 +61,7 @@ export default defineConfig({
       ADMIN_EMAIL: "",
       FORWARDER_EMAILS: "",
       APP_URL: "",
-      INBOUND_ADDRESS: "objavi@test.rokovnik.example",
+      INBOUND_ADDRESS: "objavi@test.visenda.example",
       INBOUND_SECRET: "e2e-tajna-za-potpis",
       APP_SECRET: "e2e-tajna-za-kolacice-0123456789",
       ADMIN_PASSWORD: "e2e-lozinka",

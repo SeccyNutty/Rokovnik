@@ -43,5 +43,5 @@ export function verifySessionValue(value: string | undefined, now = Date.now()):
   return safeEqual(sig, sign(`admin:${exp}`));
 }
 
-export const SESSION_COOKIE = "rokovnik_admin";
+export const SESSION_COOKIE = "visenda_admin";
 export const SESSION_MAX_AGE = SESSION_DAYS * 24 * 3600;

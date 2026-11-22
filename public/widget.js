@@ -1,13 +1,13 @@
 /*!
- * Rokovnik widget: kalendar zajednice na vašoj stranici.
+ * Visenda widget: kalendar zajednice na vašoj stranici.
  *
- *   <script async src="https://<rokovnik>/widget.js" data-rokovnik="fsb"></script>
+ *   <script async src="https://<adresa-visende>/widget.js" data-visenda="fsb"></script>
  *
  * Kalendar se pojavljuje na mjestu oznake <script>. Umjesto toga možete staviti
- * <div data-rokovnik="fsb"></div> gdje god želite i učitati skriptu jednom.
+ * <div data-visenda="fsb"></div> gdje god želite i učitati skriptu jednom.
  *
  * Postavke (atributi data-...):
- *   data-rokovnik   adresa zajednice (obavezno), npr. "fsb"
+ *   data-visenda    adresa zajednice (obavezno), npr. "fsb"
  *   data-prikaz     "popis" (zadano) ili "mjesec"
  *   data-vrsta      "rokovi" ili "dogadaji" (zadano: sve)
  *   data-broj       najviše stavki u popisu, 1-50 (zadano 12)
@@ -15,22 +15,25 @@
  *   data-tema       "tamna"
  *   data-boja       boja isticanja, npr. "#0a7d4f"
  *   data-visina     fiksna visina u pikselima; bez toga se visina sama prilagođava sadržaju
+ *
+ * Stari atribut data-rokovnik (prijašnje ime sustava) i dalje radi.
  */
 (function () {
   "use strict";
   var script = document.currentScript;
   var origin = script && script.src ? new URL(script.src).origin : location.origin;
-  var frames = (window.__rokovnikFrames = window.__rokovnikFrames || {});
-  var counter = (window.__rokovnikCounter = window.__rokovnikCounter || 0);
+  var frames = (window.__visendaFrames = window.__visendaFrames || {});
+  var counter = (window.__visendaCounter = window.__visendaCounter || 0);
+  var SELECTOR = "[data-visenda],[data-rokovnik]";
 
   function mount(el) {
-    if (el.getAttribute("data-rokovnik-mounted")) return;
-    var slug = (el.getAttribute("data-rokovnik") || "").trim().toLowerCase();
+    if (el.getAttribute("data-visenda-mounted")) return;
+    var slug = (el.getAttribute("data-visenda") || el.getAttribute("data-rokovnik") || "").trim().toLowerCase();
     if (!/^[a-z0-9-]{1,60}$/.test(slug)) return;
-    el.setAttribute("data-rokovnik-mounted", "1");
+    el.setAttribute("data-visenda-mounted", "1");
 
-    var id = "rk-" + ++counter;
-    window.__rokovnikCounter = counter;
+    var id = "vs-" + ++counter;
+    window.__visendaCounter = counter;
     var q = new URLSearchParams();
     q.set("wid", id);
     var d = el.dataset;
@@ -54,15 +57,15 @@
   }
 
   function mountAll() {
-    var nodes = document.querySelectorAll("[data-rokovnik]");
+    var nodes = document.querySelectorAll(SELECTOR);
     for (var i = 0; i < nodes.length; i++) mount(nodes[i]);
   }
 
-  if (!window.__rokovnikListening) {
-    window.__rokovnikListening = true;
+  if (!window.__visendaListening) {
+    window.__visendaListening = true;
     window.addEventListener("message", function (e) {
       var m = e.data;
-      if (!m || m.type !== "rokovnik:visina" || typeof m.height !== "number") return;
+      if (!m || m.type !== "visenda:visina" || typeof m.height !== "number") return;
       var frame = frames[m.id];
       // Poruku prihvaćamo samo od okvira koji smo sami postavili.
       if (!frame || e.source !== frame.contentWindow) return;
@@ -72,6 +75,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountAll);
   else mountAll();
-  // Za stranice koje sadržaj dodaju naknadno: window.Rokovnik.osvjezi()
-  window.Rokovnik = { osvjezi: mountAll };
+  // Za stranice koje sadržaj dodaju naknadno: window.Visenda.osvjezi()
+  window.Visenda = { osvjezi: mountAll };
+  window.Rokovnik = window.Visenda;
 })();

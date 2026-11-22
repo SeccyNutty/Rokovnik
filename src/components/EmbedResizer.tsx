@@ -11,7 +11,7 @@ export function EmbedResizer({ id }: { id: string }) {
     if (window.parent === window) return;
     const send = () => {
       const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
-      window.parent.postMessage({ type: "rokovnik:visina", id, height }, "*");
+      window.parent.postMessage({ type: "visenda:visina", id, height }, "*");
     };
     send();
     const observer = new ResizeObserver(send);

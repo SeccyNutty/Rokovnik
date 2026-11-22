@@ -10,8 +10,8 @@ import * as schema from "./schema";
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 type Holder = { promise?: Promise<Db> };
-const holder = globalThis as unknown as { __rokovnikDb?: Holder };
-holder.__rokovnikDb ??= {};
+const holder = globalThis as unknown as { __visendaDb?: Holder };
+holder.__visendaDb ??= {};
 
 const migrationsFolder = path.join(process.cwd(), "drizzle");
 
@@ -61,7 +61,7 @@ export function dbDriver(): "postgres" | "pglite" {
 }
 
 export function getDb(): Promise<Db> {
-  const h = holder.__rokovnikDb!;
+  const h = holder.__visendaDb!;
   h.promise ??= create().catch((e) => {
     h.promise = undefined;
     throw e;
@@ -73,7 +73,7 @@ export function getDb(): Promise<Db> {
 export async function resetDbForTests(): Promise<Db> {
   process.env.PGLITE_DIR = "memory";
   delete process.env.DATABASE_URL;
-  holder.__rokovnikDb = {};
+  holder.__visendaDb = {};
   return getDb();
 }
 

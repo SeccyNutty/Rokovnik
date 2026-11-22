@@ -36,7 +36,7 @@ function deps(extra: Partial<PipelineDeps> = {}): PipelineDeps {
     extract: lecture,
     notifyAdmin: async (r) => void notified.push(r.value),
     feedback: async (f) => void feedback.push(f),
-    baseUrl: "https://rokovnik.example",
+    baseUrl: "https://visenda.example",
     forwarders: ["hrvoje@gmail.com"],
     ...extra,
   };
@@ -324,7 +324,7 @@ describe("povratna poruka objavitelju", () => {
 
     const text = buildFeedback(feedback[1])!;
     expect(text.subject).toContain("Objavljeno u zajednici FSB");
-    expect(text.text).toContain("https://rokovnik.example/z/fsb");
+    expect(text.text).toContain("https://visenda.example/z/fsb");
     expect(text.text).toContain("Gostujuće predavanje: Suradnička robotika");
     expect(text.text).toContain("ROK: Prijava na predavanje");
   });

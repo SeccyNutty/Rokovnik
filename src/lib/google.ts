@@ -38,7 +38,7 @@ const b64url = (b: Buffer) => b.toString("base64url");
 export type LoginIntent = { next: string; action: string };
 type StatePayload = LoginIntent & { state: string; nonce: string; verifier: string; exp: number };
 
-export const STATE_COOKIE = "rokovnik_prijava";
+export const STATE_COOKIE = "visenda_prijava";
 
 /** Početak prijave: adresa na koju šaljemo korisnika i vrijednost kolačića koja prati taj pokušaj. */
 export function beginLogin(redirectUri: string, intent: LoginIntent, now = Date.now()): { url: string; cookie: string } {

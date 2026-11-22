@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { APP_NAME } from "./config";
 
 /**
  * Resend: slanje obavijesti i primanje maila.
@@ -14,6 +15,15 @@ function apiKey(): string {
   return k;
 }
 
+/**
+ * Pošiljatelj: ime je uvijek ime sustava, a adresa dolazi iz RESEND_FROM („Ime <adresa>” ili samo adresa).
+ * Tako promjena imena ne ovisi o varijablama na Netlifyju.
+ */
+export function fromHeader(value = process.env.RESEND_FROM): string {
+  const address = value?.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] ?? (value && /^[^\s<>]+@[^\s<>]+$/.test(value.trim()) ? value.trim() : null);
+  return `${APP_NAME} <${address ?? "onboarding@resend.dev"}>`;
+}
+
 export function canSendEmail(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
@@ -24,7 +34,7 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
     headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       // onboarding@resend.dev radi bez vlastite domene, ali samo prema adresi vlasnika Resend računa.
-      from: process.env.RESEND_FROM || "Rokovnik <onboarding@resend.dev>",
+      from: fromHeader(),
       to: [msg.to],
       subject: msg.subject,
       text: msg.text,

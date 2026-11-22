@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { communities, organizationRequests } from "@/db/schema";
-import { APP_NAME, adminEmail } from "./config";
+import { APP, adminEmail } from "./config";
 import { canSendEmail, sendEmail } from "./resend";
 
 /** Naziv za usporedbu: mala slova, bez dijakritika i interpunkcije ("Tehničko veleučilište" = "tehnicko veleuciliste"). */
@@ -25,7 +25,7 @@ export type OrgRequestResult =
   | { ok: false; reason: "naziv" | "web" | "email" | "postoji"; slug?: string };
 
 /**
- * Zahtjev da se organizacija pridruži Rokovniku. Isti naziv zbraja zahtjeve; administrator
+ * Zahtjev da se organizacija pridruži Visendi. Isti naziv zbraja zahtjeve; administrator
  * dobiva mail za prvi zahtjev i na brojkama iz NOTIFY_AT, da ga zahtjevi ne zatrpaju.
  */
 export async function requestOrganization(input: OrgRequestInput, opts: { baseUrl?: string | null; notify?: (subject: string, text: string) => Promise<void> } = {}): Promise<OrgRequestResult> {
@@ -62,7 +62,7 @@ export async function requestOrganization(input: OrgRequestInput, opts: { baseUr
   if (NOTIFY_AT.has(row.requestCount) && row.status === "pending") {
     const subject = row.requestCount === 1 ? `Tražena zajednica: ${row.name}` : `Tražena zajednica: ${row.name} (${row.requestCount} zahtjeva)`;
     const text =
-      `Posjetitelj ${APP_NAME}a traži da se organizacija „${row.name}” pridruži.\n\n` +
+      `Posjetitelj ${APP.gen} traži da se organizacija „${row.name}” pridruži.\n\n` +
       `Broj zahtjeva: ${row.requestCount}\n` +
       (row.website ? `Mrežna stranica: ${row.website}\n` : "") +
       (row.note ? `Napomena: ${row.note}\n` : "") +

@@ -28,19 +28,19 @@ Trošak s Claude Haikuom je reda veličine nekoliko centi za cijeli skup.
 **Automatski** (potpisano s `INBOUND_SECRET`, isti put kao pravi mail nakon Resenda):
 
 ```bash
-npx pnpm@10 tocnost posalji https://rokovnikhr.netlify.app --od "Test tocnosti <tocnost@tvoja-domena.hr>"
+npx pnpm@10 tocnost posalji https://visenda.netlify.app --od "Test tocnosti <tocnost@tvoja-domena.hr>"
 ```
 
 Ako je adresa nova, u `/admin` potvrdi zajednicu (npr. „tocnost”) i pričekaj minutu. Zatim:
 
 ```bash
-npx pnpm@10 tocnost provjeri https://rokovnikhr.netlify.app --zajednica tocnost
+npx pnpm@10 tocnost provjeri https://visenda.netlify.app --zajednica tocnost
 ```
 
 **Ručno** (pravi mail kroz Resend): svaki mail iz `mailovi/` pošalji na adresu za objave. Prvi redak („Od”) je samo opis; šalješ sa svoje adrese, s naslovom iz retka „Naslov” i tekstom ispod njega. Zatim:
 
 ```bash
-npx pnpm@10 tocnost provjeri https://rokovnikhr.netlify.app --zajednica <tvoja-zajednica>,fsb --nakon 2026-11-20T10:00
+npx pnpm@10 tocnost provjeri https://visenda.netlify.app --zajednica <tvoja-zajednica>,fsb --nakon 2026-11-20T10:00
 ```
 
 - `--nakon`: vrijeme kad si počeo slati (starije objave u istoj zajednici se ne broje).

@@ -1,8 +1,8 @@
-# Rokovnik
+# Visenda
 
-Događaji i rokovi zajednica na jednom mjestu. Organizacija objavljuje tako da **pošalje običan mail**; sustav ga prema domeni pošiljatelja svrsta u zajednicu, iz teksta izvuče događaje i rokove i **objavi ih automatski**. Posjetitelji ih prate na webu ili ih jednim klikom dodaju u svoj kalendar.
+*Ono što vrijedi posjetiti* (lat. *visenda*). Događaji i rokovi zajednica na jednom mjestu. Organizacija objavljuje tako da **pošalje običan mail**; sustav ga prema domeni pošiljatelja svrsta u zajednicu, iz teksta izvuče događaje i rokove i **objavi ih automatski**. Posjetitelji ih prate na webu ili ih jednim klikom dodaju u svoj kalendar.
 
-Radni naziv projekta bio je „Publish.me”. Ime se mijenja na jednom mjestu: `NEXT_PUBLIC_APP_NAME` (ili `src/lib/config.ts`).
+Ranija imena projekta bila su „Publish.me” i „Rokovnik”. Ime, njegovi padeži i slogan mijenjaju se na jednom mjestu, u `src/lib/config.ts`.
 
 ## Kako radi
 
@@ -56,12 +56,13 @@ Tri vrste: **korisnik** (Moj kalendar), **organizacija** (upravlja svojom zajedn
 Organizacija kalendar svoje zajednice stavlja na vlastitu domenu jednim retkom koda. Kôd se slaže na `/z/<zajednica>/ugradi` (izbor postavki, pregled uživo, gumb za kopiranje):
 
 ```html
-<script async src="https://<rokovnik>/widget.js" data-rokovnik="fsb"></script>
+<script async src="https://<adresa-visende>/widget.js" data-visenda="fsb"></script>
 ```
 
 - Visina se sama prilagođava sadržaju; nove objave stižu bez ikakve izmjene na stranici organizacije.
 - Postavke: `data-prikaz="mjesec"`, `data-vrsta="rokovi|dogadaji"`, `data-broj`, `data-kontrole="ne"`, `data-tema="tamna"`, `data-boja="#rrggbb"`, `data-visina`.
-- Bez skripti: obični `<iframe src="https://<rokovnik>/ugradi/fsb">`.
+- Bez skripti: obični `<iframe src="https://<adresa-visende>/ugradi/fsb">`.
+- Stari atribut `data-rokovnik` (prijašnje ime) i dalje radi.
 - Vlastiti dizajn: javni JSON API, `GET /api/v1/zajednice` i `GET /api/v1/zajednice/<zajednica>/stavke?vrsta=&od=&do=&broj=` (CORS otvoren, samo čitanje).
 
 ## Lokalno pokretanje
@@ -76,7 +77,7 @@ pnpm dev          # http://localhost:3000
 
 - Bez `DATABASE_URL` koristi se ugrađeni Postgres (PGlite) u mapi `.data/`.
 - Bez `ANTHROPIC_API_KEY` mailovi se čitaju jednostavnim pravilima (hrvatski zapisi datuma i vremena). Dovoljno za isprobavanje, ali za stvarne okružnice treba AI.
-- Administracija: `/admin`, lokalna lozinka je `rokovnik`. Tamo je i obrazac **Testni mail**, koji prolazi istu obradu kao pravi mail.
+- Administracija: `/admin`, lokalna lozinka je `visenda`. Tamo je i obrazac **Testni mail**, koji prolazi istu obradu kao pravi mail.
 
 Testni mail iz terminala, kroz HTTP ulaz:
 

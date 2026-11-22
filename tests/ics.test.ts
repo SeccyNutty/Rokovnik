@@ -20,7 +20,7 @@ const base: IcsItem = {
   sequence: 2,
   updatedAt: new Date("2026-11-16T10:00:00Z"),
 };
-const url = "https://rokovnik.example";
+const url = "https://visenda.example";
 
 describe("ICS", () => {
   it("događaj s vremenom", () => {
@@ -28,7 +28,7 @@ describe("ICS", () => {
     const ics = raw.replace(/\r\n /g, "");
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
-    expect(ics).toContain("UID:11111111-1111-4111-8111-111111111111@rokovnik\r\n");
+    expect(ics).toContain("UID:11111111-1111-4111-8111-111111111111@visenda\r\n");
     expect(ics).toContain("DTSTART:20261215T131500Z");
     expect(ics).toContain("DTEND:20261215T150000Z");
     expect(ics).toContain("SEQUENCE:2");
@@ -70,8 +70,8 @@ describe("ICS", () => {
   });
   it("poveznice za pretplatu na kalendar", () => {
     const s = subscribeLinks(url, "/ics/fsb.ics", "FSB");
-    expect(s.webcal).toBe("webcal://rokovnik.example/ics/fsb.ics");
-    expect(s.google).toBe("https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Frokovnik.example%2Fics%2Ffsb.ics");
-    expect(s.outlook).toContain("addfromweb?url=https%3A%2F%2Frokovnik.example%2Fics%2Ffsb.ics&name=FSB");
+    expect(s.webcal).toBe("webcal://visenda.example/ics/fsb.ics");
+    expect(s.google).toBe("https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fvisenda.example%2Fics%2Ffsb.ics");
+    expect(s.outlook).toContain("addfromweb?url=https%3A%2F%2Fvisenda.example%2Fics%2Ffsb.ics&name=FSB");
   });
 });

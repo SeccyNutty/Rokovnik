@@ -1,5 +1,5 @@
 import type { Community, Item, Message } from "@/db/schema";
-import { APP_NAME } from "./config";
+import { APP } from "./config";
 import { allow } from "./ratelimit";
 import { canSendEmail, sendEmail } from "./resend";
 import { formatWhen } from "./time";
@@ -17,7 +17,7 @@ export function buildFeedback(input: FeedbackInput): { subject: string; text: st
   const { message, community, status, items, baseUrl } = input;
   const about = message.subject ? `„${message.subject}”` : "tvoj mail";
   const link = community && baseUrl ? `${baseUrl}/z/${community.slug}` : null;
-  const foot = `\n\nOvo je automatska poruka sustava ${APP_NAME}. Ako nisi ti poslao taj mail, slobodno je zanemari.`;
+  const foot = `\n\nOvo je automatska poruka ${APP.gen}. Ako nisi ti poslao taj mail, slobodno je zanemari.`;
 
   if (status === "published" && community && items.length) {
     const list = items.map((i) => `  • ${i.kind === "deadline" ? "ROK: " : ""}${i.title} (${formatWhen(i)})`).join("\n");
@@ -45,7 +45,7 @@ export function buildFeedback(input: FeedbackInput): { subject: string; text: st
     return {
       subject: `Zaprimljeno: ${message.subject || "tvoj mail"}`,
       text:
-        `Mail ${about} je zaprimljen. Tvoja organizacija još nema zajednicu u sustavu ${APP_NAME}, pa objava čeka potvrdu administratora.\n\n` +
+        `Mail ${about} je zaprimljen. Tvoja organizacija još nema zajednicu na ${APP.loc}, pa objava čeka potvrdu administratora.\n\n` +
         `Nakon potvrde ovaj i svi budući mailovi s tvoje domene objavljuju se automatski, i o tome ćeš dobiti poruku.` +
         foot,
     };

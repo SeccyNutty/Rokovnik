@@ -5,7 +5,7 @@
  *
  * Izvan Next.js-a (testovi, skripte) predmemorije nema: funkcije se zovu izravno.
  */
-const TAG = "rokovnik-podaci";
+const TAG = "visenda-podaci";
 
 /** Sigurnosna mreža: i bez poništavanja podaci nisu stariji od ovoga (sekunde). */
 const MAX_AGE = 120;
@@ -15,14 +15,14 @@ const MAX_AGE = 120;
  * podaci jedne baze nikad ne smiju pokazati nakon prelaska na drugu (npr. lokalna → Supabase).
  */
 function namespace(): string {
-  if (process.env.ROKOVNIK_CACHE_NS) return process.env.ROKOVNIK_CACHE_NS;
+  if (process.env.VISENDA_CACHE_NS) return process.env.VISENDA_CACHE_NS;
   const source = process.env.DATABASE_URL || process.env.PGLITE_DIR || "lokalno";
   let h = 5381;
   for (let i = 0; i < source.length; i++) h = ((h << 5) + h + source.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
 
-const inNext = Boolean(process.env.NEXT_RUNTIME) && process.env.ROKOVNIK_CACHE !== "0";
+const inNext = Boolean(process.env.NEXT_RUNTIME) && process.env.VISENDA_CACHE !== "0";
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -56,7 +56,7 @@ export function cachedQuery<A extends unknown[], R>(name: string, fn: (...args: 
   return async (...args: A) => {
     if (!wrapped) {
       const { unstable_cache } = await import("next/cache");
-      wrapped = unstable_cache(fn, ["rokovnik", namespace(), name], { tags: [TAG], revalidate: MAX_AGE });
+      wrapped = unstable_cache(fn, ["visenda", namespace(), name], { tags: [TAG], revalidate: MAX_AGE });
     }
     try {
       return reviveDates(await wrapped(...args));

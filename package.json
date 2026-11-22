@@ -1,5 +1,5 @@
 {
-  "name": "rokovnik",
+  "name": "visenda",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -41,5 +41,5 @@
     "vitest": "^5.1.0"
   },
   "packageManager": "pnpm@10.28.0",
-  "description": "Rokovnik: događaji i rokovi zajednica na jednom mjestu; objava slanjem maila."
+  "description": "Visenda: ono što vrijedi posjetiti. Događaji i rokovi zajednica na jednom mjestu; objava slanjem maila."
 }

@@ -5,6 +5,7 @@ import { MyCalendarPicker } from "@/components/MyCalendarPicker";
 import { Subscribe } from "@/components/Subscribe";
 import { currentUser } from "@/lib/auth";
 import { baseUrl } from "@/lib/base-url";
+import { APP_NAME } from "@/lib/config";
 import { googleConfigured } from "@/lib/google";
 import { listCommunities, scopeFor } from "@/lib/queries";
 import { userState } from "@/lib/users";
@@ -87,7 +88,7 @@ export default async function MyCalendarPage({ searchParams }: { searchParams: P
             {picker}
           </div>
         ) : null}
-        <Subscribe baseUrl={origin} feedPath={`/ics/moj.ics?k=${user.feedToken}`} name="Rokovnik: moj kalendar" label="Dodaj sve u svoj kalendar" block />
+        <Subscribe baseUrl={origin} feedPath={`/ics/moj.ics?k=${user.feedToken}`} name={`${APP_NAME}: moj kalendar`} label="Dodaj sve u svoj kalendar" block />
         <p className="note" style={{ marginTop: 12 }}>
           Jedna pretplata za sve što pratiš i spremiš. Kasnije promjene stižu same. <Link href="/racun">Moj račun</Link>
         </p>

@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="field">
           <label htmlFor="lozinka">Lozinka</label>
           <input id="lozinka" name="lozinka" type="password" autoComplete="current-password" required autoFocus />
-          {!isProd && !process.env.ADMIN_PASSWORD ? <small>Lokalni razvoj: lozinka je „rokovnik”.</small> : null}
+          {!isProd && !process.env.ADMIN_PASSWORD ? <small>Lokalni razvoj: lozinka je „visenda”.</small> : null}
         </div>
         <button className="btn btn--block" type="submit">
           Prijavi se

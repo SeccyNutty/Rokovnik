@@ -108,7 +108,7 @@ test("lažirani pošiljatelj: mail bez DMARC dokaza čeka odluku i ne objavljuje
 test("zaštite: krivotvoren kolačić, preusmjeravanje van stranice, prijava bez Googlea", async ({ page, context, baseURL }) => {
   // Krivotvoren kolačić prijave ne vrijedi.
   const forged = Buffer.from(JSON.stringify({ uid: "00000000-0000-4000-8000-000000000000", email: "admin@e2e.example", name: "x", epoch: 0, exp: Date.now() + 1e9 })).toString("base64url");
-  await context.addCookies([{ name: "rokovnik_sesija", value: `${forged}.lazni-potpis`, url: baseURL! }]);
+  await context.addCookies([{ name: "visenda_sesija", value: `${forged}.lazni-potpis`, url: baseURL! }]);
   await page.goto("/racun");
   await expect(page).toHaveURL(/\/prijava/);
   await page.goto("/admin");

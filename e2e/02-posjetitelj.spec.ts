@@ -59,7 +59,7 @@ test("gost: Dodaj u Moj kalendar traži prijavu, a nakon prijave putem Googlea d
   await page.getByRole("button", { name: new RegExp(WORKSHOP) }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Dodaj u moj kalendar" }).click();
-  await dialog.getByRole("button", { name: "Moj kalendar u Rokovniku" }).click();
+  await dialog.getByRole("button", { name: "Moj kalendar na Visendi" }).click();
 
   const prompt = page.getByRole("dialog", { name: "Za Moj kalendar trebaš račun" });
   await expect(prompt).toBeVisible();
@@ -140,7 +140,7 @@ test("pretplata na kalendar (ICS): događaji i rokovi u ispravnom obliku", async
 test("stranice za organizatore i privatnost se otvaraju", async ({ page }) => {
   await page.goto("/objavi");
   await expect(page.getByRole("heading", { name: "Objava je običan mail" })).toBeVisible();
-  await expect(page.getByText("objavi@test.rokovnik.example").first()).toBeVisible();
+  await expect(page.getByText("objavi@test.visenda.example").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/privatnost");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

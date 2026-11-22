@@ -9,6 +9,7 @@ export default function SiteLayout({ children }: Readonly<{ children: React.Reac
         <div className="top__in">
           <Link href="/" className="brand">
             {APP_NAME}
+            <span className="brand__tag">{APP_TAGLINE.toLowerCase()}</span>
           </Link>
           <SiteNav />
         </div>
