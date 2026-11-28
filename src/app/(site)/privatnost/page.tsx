@@ -12,6 +12,16 @@ export default function PrivacyPage() {
         Za pregled kalendara i dodavanje događaja u vlastitu kalendarsku aplikaciju ne treba račun, a {APP_NAME} o posjetiteljima ne prikuplja
         osobne podatke. Odabrana kalendarska aplikacija pamti se samo na tvom uređaju.
       </p>
+      <h2>Izgled naslovne i mjerenje</h2>
+      <p>
+        Objave se mogu prikazati kao popis ili kao kartice s plakatima. Novi posjetitelj nasumično dobiva jedan od ta dva izgleda, a izbor se
+        pamti kolačićem <code>visenda_izgled</code> koji sadrži samo „popis” ili „objave” i vrijedi godinu dana.
+      </p>
+      <p>
+        Da bismo vidjeli koji je izgled korisniji, brojimo prikaze, otvaranja objava i klikove na prijavu po izgledu. Posjetitelj se pritom
+        prepoznaje samo unutar jednog dana, po sažetku IP adrese i preglednika s tajnom koja se svaki dan mijenja i briše. Takav zapis ne
+        otkriva tko je posjetitelj i ne može se povezati kroz dane. Zapisi se brišu nakon 90 dana.
+      </p>
       <h2>Korisnički račun</h2>
       <p>
         Račun se otvara prijavom putem Googlea. Od Googlea primamo samo ime, e-mail adresu i oznaku računa; lozinku ne vidimo. Uz račun spremamo

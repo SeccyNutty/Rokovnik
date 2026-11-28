@@ -17,6 +17,11 @@ const Body = z.object({
   auth: z.object({ spf: z.string().optional(), dkim: z.string().optional(), dmarc: z.string().optional() }).nullish(),
   /** Automatski ili skupno poslan mail (npr. test točnosti): pošiljatelju se ne šalje povratna poruka. */
   automated: z.boolean().optional(),
+  /** Privitci (plakat, PDF), sadržaj u base64. */
+  attachments: z
+    .array(z.object({ filename: z.string().max(200).default(""), contentType: z.string().max(100), data: z.string().max(6_000_000) }))
+    .max(3)
+    .optional(),
 });
 
 /**
@@ -53,6 +58,7 @@ export async function POST(request: Request) {
       receivedAt: Number.isNaN(when.getTime()) ? new Date() : when,
       auth: b.auth ?? null,
       automated: b.automated ?? false,
+      attachments: b.attachments?.map((a) => ({ filename: a.filename, contentType: a.contentType, dataBase64: a.data })),
     },
     { baseUrl: baseUrlFromRequest(request) },
   );

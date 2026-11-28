@@ -11,17 +11,23 @@ test("naslovnica: zajednice i nadolazeće objave", async ({ page }) => {
   await expectNoHorizontalScroll(page);
 });
 
-test("filtar Rokovi prikazuje samo rokove, Događaji samo događaje", async ({ page }) => {
+test("filtri: otvorene prijave i format", async ({ page }) => {
   await page.goto(`/z/${ORG.slug}`);
   const all = await page.locator(".entry").count();
-  await page.locator(".chips").getByRole("link", { name: "Rokovi" }).click();
-  await expect(page).toHaveURL(/vrsta=rokovi/);
-  await expect(page.locator(".entry--rok")).toHaveCount(await page.locator(".entry").count());
-  expect(await page.locator(".entry").count()).toBeGreaterThan(0);
-  await page.locator(".chips").getByRole("link", { name: "Događaji" }).click();
-  await expect(page).toHaveURL(/vrsta=dogadaji/);
-  await expect(page.locator(".entry--rok")).toHaveCount(0);
-  await page.locator(".chips").getByRole("link", { name: "Sve", exact: true }).click();
+  await page.getByRole("link", { name: "Otvorene prijave" }).click();
+  await expect(page).toHaveURL(/prijave=otvorene/);
+  // Predavanje ima rok prijave, radionica nema.
+  await expect(page.getByRole("button", { name: new RegExp(LECTURE) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toHaveCount(0);
+  await page.getByRole("link", { name: "Otvorene prijave" }).click();
+  await expect(page.locator(".entry")).toHaveCount(all);
+
+  const formats = page.getByRole("group", { name: "Format" });
+  await formats.getByRole("link", { name: /Radionica/ }).click();
+  await expect(page).toHaveURL(/format=radionica/);
+  await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(LECTURE) })).toHaveCount(0);
+  await formats.getByRole("link", { name: "Svi formati" }).click();
   await expect(page.locator(".entry")).toHaveCount(all);
 });
 

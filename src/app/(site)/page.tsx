@@ -39,6 +39,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         <CalendarView
           basePath="/"
           params={params}
+          page="naslovna"
           showCommunity
           empty={
             <div className="empty">

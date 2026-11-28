@@ -1,7 +1,7 @@
 import { apiJson, apiOptions } from "@/lib/api";
 import { baseUrlFromRequest } from "@/lib/base-url";
 import { getCommunityBySlug, listItems, scopeFor } from "@/lib/queries";
-import { isTag } from "@/lib/tags";
+import { formatOf, isFormat, isTheme, themesOf } from "@/lib/tags";
 import { isValidDateKey, startOfToday, zonedToUtc, addDays } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/v1/zajednice/<adresa>/stavke: događaji i rokovi jedne zajednice kao JSON,
  * za one koji kalendar žele prikazati vlastitim dizajnom.
- *   ?vrsta=rokovi|dogadaji   ?tema=<oznaka>   ?od=YYYY-MM-DD (zadano: danas)   ?do=YYYY-MM-DD   ?broj=1..200 (zadano 50)
+ *   ?vrsta=rokovi|dogadaji   ?tema=<tema>   ?format=<format>   ?od=YYYY-MM-DD (zadano: danas)   ?do=YYYY-MM-DD   ?broj=1..200 (zadano 50)
  */
 export async function GET(request: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
@@ -26,11 +26,14 @@ export async function GET(request: Request, ctx: { params: Promise<{ slug: strin
 
   const origin = baseUrlFromRequest(request);
   const tema = url.searchParams.get("tema");
-  if (tema && !isTag(tema)) return apiJson({ greska: "Nepoznata tema." }, 400);
+  if (tema && !isTheme(tema)) return apiJson({ greska: "Nepoznata tema." }, 400);
+  const format = url.searchParams.get("format");
+  if (format && !isFormat(format)) return apiJson({ greska: "Nepoznat format." }, 400);
   const rows = await listItems({
     ...scopeFor([community]),
     kind,
-    tag: tema ?? undefined,
+    theme: tema ?? undefined,
+    format: format ?? undefined,
     from: od ? zonedToUtc(od) : startOfToday(),
     to: d0 ? zonedToUtc(addDays(d0, 1)) : undefined,
     limit,
@@ -52,6 +55,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ slug: strin
       organizator: r.organizer,
       kategorija: r.category,
       oznake: r.tags,
+      teme: themesOf(r.tags),
+      format: formatOf(r.tags),
+      rokZaDogadaj: r.eventId,
+      plakat: r.posterId ? `${origin}/plakat/${r.posterId}` : null,
       organizacija: r.communityName,
       stranica: `${origin}/d/${r.id}`,
       ics: `${origin}/ics/d/${r.id}.ics`,

@@ -34,10 +34,14 @@ flowchart LR
 - **„Prati u svom kalendaru”**: pretplata na cijeli kalendar zajednice (ICS). Nema integracije s pojedinim kalendarima; koristi se adresa za pretplatu koju svi podržavaju.
 - **Moj kalendar** (račun putem Googlea): praćene zajednice i pojedinačno dodani događaji u jednom kalendaru, na svim uređajima, s tajnom osobnom pretplatom (ICS). Gost koji klikne „Dodaj u Moj kalendar” ili „Zaprati zajednicu” dobiva poziv na prijavu, a nakon prijave radnja je već izvršena.
 
-## Teme i pretraga
+## Feed, teme i pretraga
 
-- **Oznake (teme):** svaka objava dobiva 1–3 oznake s fiksnog popisa (Stipendije i potpore, Radionica, Cjeloživotno obrazovanje, EU fondovi, Jezici…; `src/lib/tags.ts`). Dodjeljuje ih AI, a organizacija i administrator ih mogu ispraviti. Kalendar ima filtar „Tema” (`?tema=stipendija`).
-- **Tematske zajednice:** zajednica bez pošiljatelja koja skuplja objave svih organizacija s odabranim oznakama (npr. „Stipendije” iz svih fakulteta i grada). Stvara ih administrator; prate se, pretplaćuju i ugrađuju kao i obične.
+- **Objave:** feed prikazuje objave, a ne zasebne stavke. Događaj s rokom prijave iz istog maila je jedna objava (na kartici su i datum događaja i rok), a poziv bez događaja (stipendija, natječaj) je objava sa samo rokom. Redoslijed: što je prvo. Kalendari (mjesec, Moj kalendar, pretplate) i dalje imaju oba datuma.
+- **Dva izgleda feeda:** *Popis* (po danima) i *Objave* (kartice kao A5 plakati: plakat iz privitka ili logo, zatim datum, vrijeme, mjesto, prijava i poveznica). Novi posjetitelj nasumično dobiva jedan od dva; izbor se pamti kolačićem `visenda_izgled`. Treća opcija je mjesečni kalendar.
+- **Mjerenje izgleda:** prikazi, otvaranja objava, klikovi na prijavu i prelasci po izgledu, anonimno (dnevni ključ posjetitelja, bez osobnih podataka). Pregled: `/admin` → *Izgled feeda*.
+- **Plakati:** najveća slika iz privitka (JPG, PNG, WebP; logotipi iz potpisa se preskaču) smanjuje se i sprema u bazu (`/plakat/<id>`). Testni mail u administraciji može nositi plakat. PDF plakati se čitaju, ali se zasad ne prikazuju.
+- **Teme i formati:** objava ima 1–2 teme (STEM, Digitalno i AI, Društvene i humanističke znanosti, Poduzetništvo i karijera, Umjetnost i kultura, Zdravlje i psihologija, Okoliš i održivost, Jezici, Sport) i jedan format (Predavanje, Radionica, Hackathon, Panel rasprava, Sučeljavanje, Konferencija, Sajam i smotra, Natjecanje, Tečaj, Druženje, Prijava); `src/lib/tags.ts`. Dodjeljuje ih AI, a organizacija i administrator ih mogu ispraviti. Filtri: `?tema=stem`, `?format=hackathon`, `?prijave=otvorene`.
+- **Tematske zajednice:** zajednica bez pošiljatelja koja skuplja objave svih organizacija s jednom od odabranih tema i jednim od odabranih formata (npr. „Hackathoni” ili „STEM radionice”). Stvara ih administrator; prate se, pretplaćuju i ugrađuju kao i obične.
 - **Pretraga zajednica** na naslovnici (bez obzira na dijakritike i velika slova, i po kraticama). Ako organizacije nema, posjetitelj može zatražiti da se pridruži: zahtjevi istog naziva se zbrajaju, administrator dobiva mail i vidi ih u `/admin` → *Tražene organizacije*.
 
 ## Računi

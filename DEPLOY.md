@@ -164,6 +164,14 @@ Kôd je već preimenovan. Vanjske usluge treba uskladiti ručno, ovim redom, jer
 
 Kolačići prijave imaju nova imena, pa se svi (i administrator) jednom moraju ponovno prijaviti.
 
+## 9. Plakati i izgled feeda
+
+Ništa se ne postavlja: migracija baze izvršava se sama pri deployu (nove tablice za plakate i mjerenje, teme i formati umjesto starih oznaka).
+
+- **Plakati** se spremaju u bazu, smanjeni na najviše 1000 × 1500 px (WebP, obično 50–200 KB). Besplatnih 500 MB Supabase baze dovoljno je za nekoliko tisuća plakata; kad ih bude više, prebacuju se u Supabase Storage (roadmap).
+- **Provjera nakon deploya:** u `/admin` → *Testni mail* pošalji mail s plakatom (polje *Plakat*), pa na naslovnici prebaci na *Objave*. Kartica mora pokazati plakat, datum, vrijeme, mjesto i prijavu.
+- **Mjerenje:** `/admin` → *Izgled feeda*. Prvi brojevi pojave se čim netko otvori naslovnicu.
+
 ## Brzina
 
 Aplikacija javne upite drži u predmemoriji i poništava je pri svakoj objavi, pa većina otvaranja stranice ne ide do baze. Tri postavke izvan koda još utječu na brzinu:

@@ -6,8 +6,8 @@ import { parseExtractedItems } from "@/lib/extract/types";
 import { extractWithRules } from "@/lib/extract/heuristic";
 import { nameKey, requestOrganization } from "@/lib/org-requests";
 import { approveRequest, createCommunity, ingestEmail, toNewItem } from "@/lib/pipeline";
-import { listCommunities, listItems, listTagCounts, scopeFor } from "@/lib/queries";
-import { cleanTags, guessTags } from "@/lib/tags";
+import { listCommunities, listFacetCounts, listItems, scopeFor } from "@/lib/queries";
+import { cleanTags, cleanTopicTags, guessFormat, guessThemes, topicRule } from "@/lib/tags";
 
 let db: Db;
 beforeEach(async () => {
@@ -28,77 +28,92 @@ async function item(communityId: string, title: string, tags: string[], days = 1
   return row;
 }
 
-describe("oznake", () => {
-  it("čišćenje: samo poznate, bez ponavljanja, najviše četiri", () => {
-    expect(cleanTags(["stipendija", "STIPENDIJA", "izmisljena", "radionica", "jezici", "sport", "kultura"])).toEqual(["stipendija", "radionica", "jezici", "sport"]);
-    expect(cleanTags("radionica, tecaj")).toEqual(["radionica", "tecaj"]);
+describe("teme i formati", () => {
+  it("čišćenje: najviše dvije teme i jedan format, nepoznato se odbacuje", () => {
+    expect(cleanTags(["stem", "STEM", "izmisljena", "radionica", "digitalno", "sport", "hackathon"])).toEqual(["stem", "digitalno", "radionica"]);
+    expect(cleanTags("predavanje, jezici")).toEqual(["jezici", "predavanje"]);
     expect(cleanTags(null)).toEqual([]);
+    expect(cleanTopicTags(["stem", "hackathon", "panel", "lazno"])).toEqual(["stem", "hackathon", "panel"]);
+    expect(topicRule(["stem", "hackathon"])).toEqual({ themes: ["stem"], formats: ["hackathon"] });
   });
 
-  it("AI odgovor: nepoznate oznake se odbacuju, a nedostajuće ne ruše stavku", () => {
-    const [a, b] = parseExtractedItems({
+  it("AI odgovor: nepoznate vrijednosti se odbacuju, stari oblik (tags) se još prihvaća", () => {
+    const [a, b, c] = parseExtractedItems({
       items: [
-        { kind: "deadline", title: "Stipendije Grada", start_date: "2027-01-15", tags: ["stipendija", "lazna"], confidence: 0.9 },
+        { kind: "deadline", title: "Stipendije Grada", start_date: "2027-01-15", themes: ["drustvene", "lazna"], format: "prijava", confidence: 0.9 },
         { kind: "event", title: "Radionica", start_date: "2027-01-16", confidence: 0.9 },
+        { kind: "event", title: "Stari oblik", start_date: "2027-01-16", tags: ["stem", "radionica"], event_index: 3, confidence: 0.9 },
       ],
     });
-    expect(a.tags).toEqual(["stipendija"]);
-    expect(b.tags).toEqual([]);
+    expect(a).toMatchObject({ themes: ["drustvene"], format: "prijava", event_index: null });
+    expect(b).toMatchObject({ themes: [], format: null });
+    expect(c).toMatchObject({ themes: ["stem"], format: "radionica", event_index: 3 });
   });
 
-  it("bez AI-ja oznake se pogađaju po ključnim riječima", async () => {
-    expect(guessTags("Natječaj za dodjelu stipendija Grada Zagreba")).toEqual(expect.arrayContaining(["stipendija", "natjecaj"]));
-    expect(guessTags("Radionica cjeloživotnog obrazovanja: tečaj njemačkog jezika")).toEqual(["radionica", "tecaj", "cjelozivotno"]);
-    const out = await extractWithRules({ subject: "Radionica lemljenja", text: "Radionica će se održati 9. 12. 2026. u 15 h.", receivedAt: new Date("2026-11-18T09:00:00Z") });
-    expect(out.items[0].tags).toContain("radionica");
+  it("bez AI-ja teme i format se pogađaju po ključnim riječima", async () => {
+    expect(guessThemes("Hackathon umjetne inteligencije na FER-u")).toContain("digitalno");
+    expect(guessFormat("Natječaj za dodjelu stipendija Grada Zagreba", "deadline")).toBe("prijava");
+    expect(guessFormat("Panel rasprava o energiji", "event")).toBe("panel");
+    expect(guessFormat("Nešto bez formata", "event")).toBe("predavanje");
+    const out = await extractWithRules({ subject: "Radionica lemljenja", text: "Radionica će se održati 9. 12. 2026. u 15 h. Prijave do 5. 12. 2026.", receivedAt: new Date("2026-11-18T09:00:00Z") });
+    expect(out.items[0]).toMatchObject({ kind: "event", format: "radionica" });
+    expect(out.items[1]).toMatchObject({ kind: "deadline", format: "radionica", event_index: 0 });
   });
 
-  it("stavka bez oznaka od AI-ja dobiva ih iz naslova; stara kategorija se popunjava iz oznake", () => {
+  it("stavka bez tema i formata od AI-ja dobiva ih iz naslova; stara kategorija prati format", () => {
     const [x] = parseExtractedItems({ items: [{ kind: "event", title: "Predavanje o robotici", start_date: "2026-12-03", confidence: 0.9 }] });
     const row = toNewItem(x, "00000000-0000-4000-8000-000000000000", null, new Date("2026-11-18T09:00:00Z"))!;
-    expect(row.tags).toEqual(["predavanje"]);
-    const [y] = parseExtractedItems({ items: [{ kind: "deadline", title: "Rok", start_date: "2026-12-03", tags: ["stipendija"], confidence: 0.9 }] });
-    expect(toNewItem(y, "00000000-0000-4000-8000-000000000000", null, new Date("2026-11-18T09:00:00Z"))!.category).toBe("scholarship");
+    expect(row.tags).toEqual(["stem", "predavanje"]);
+    expect(row.category).toBe("lecture");
+    const [y] = parseExtractedItems({ items: [{ kind: "deadline", title: "Rok", start_date: "2026-12-03", format: "prijava", confidence: 0.9 }] });
+    expect(toNewItem(y, "00000000-0000-4000-8000-000000000000", null, new Date("2026-11-18T09:00:00Z"))!.category).toBe("call");
   });
 });
 
 describe("tematske zajednice", () => {
-  it("tema skuplja objave svih organizacija s njezinim oznakama", async () => {
+  it("tema skuplja objave svih organizacija: jedna od tema I jedan od formata", async () => {
     const fsb = await org("fsb");
     const grad = await org("grad");
-    await item(fsb.id, "Stipendija FSB", ["stipendija"]);
-    await item(grad.id, "Gradska stipendija", ["stipendija", "natjecaj"]);
-    await item(grad.id, "Koncert", ["kultura"]);
-    await item(grad.id, "Skrivena stipendija", ["stipendija"], 12, "hidden");
-    const topic = await createCommunity({ name: "Stipendije", topicTags: ["stipendija", "nepoznata"] });
-    expect(topic).toMatchObject({ kind: "topic", topicTags: ["stipendija"] });
+    await item(fsb.id, "AI hackathon", ["digitalno", "hackathon"]);
+    await item(grad.id, "Gradski hackathon", ["okolis", "hackathon"]);
+    await item(grad.id, "AI predavanje", ["digitalno", "predavanje"]);
+    await item(grad.id, "Skriveni hackathon", ["digitalno", "hackathon"], 12, "hidden");
+    const hack = await createCommunity({ name: "Hackathoni", topicTags: ["hackathon", "nepoznata"] });
+    expect(hack).toMatchObject({ kind: "topic", topicTags: ["hackathon"] });
+    expect((await listItems(scopeFor([hack]))).map((r) => r.title).sort()).toEqual(["AI hackathon", "Gradski hackathon"]);
 
-    const titles = (await listItems(scopeFor([topic]))).map((r) => r.title).sort();
-    expect(titles).toEqual(["Gradska stipendija", "Stipendija FSB"]);
+    const aiHack = await createCommunity({ name: "AI hackathoni", topicTags: ["digitalno", "hackathon"] });
+    expect((await listItems(scopeFor([aiHack]))).map((r) => r.title)).toEqual(["AI hackathon"]);
 
     // Organizacija + tema zajedno (Moj kalendar): unija bez duplikata.
-    const both = await listItems(scopeFor([topic, fsb]));
-    expect(both.map((r) => r.title).sort()).toEqual(["Gradska stipendija", "Stipendija FSB"]);
+    const both = await listItems(scopeFor([hack, fsb]));
+    expect(both.map((r) => r.title).sort()).toEqual(["AI hackathon", "Gradski hackathon"]);
 
-    // Broj nadolazećih za temu računa se po oznakama.
     const list = await listCommunities();
-    expect(list.find((c) => c.slug === topic.slug)?.upcoming).toBe(2);
+    expect(list.find((c) => c.slug === hack.slug)?.upcoming).toBe(2);
+    expect(list.find((c) => c.slug === aiHack.slug)?.upcoming).toBe(1);
     expect(list.find((c) => c.slug === "grad")?.upcoming).toBe(2);
   });
 
-  it("filtar po temi i brojanje tema u opsegu", async () => {
+  it("filtar po temi i formatu i brojanje u opsegu", async () => {
     const grad = await org("grad");
-    await item(grad.id, "Gradska stipendija", ["stipendija", "natjecaj"]);
-    await item(grad.id, "Koncert", ["kultura"]);
-    await item(grad.id, "Poziv", ["natjecaj"]);
-    expect((await listItems({ communityIds: [grad.id], tag: "natjecaj" })).map((r) => r.title).sort()).toEqual(["Gradska stipendija", "Poziv"]);
-    expect(await listTagCounts({ communityIds: [grad.id] })).toEqual([
-      { key: "natjecaj", n: 2 },
-      { key: "kultura", n: 1 },
-      { key: "stipendija", n: 1 },
-    ]);
-    // Prazan opseg = prazan rezultat (npr. tema bez oznaka).
-    expect(await listItems({ communityIds: [], anyTags: [] })).toEqual([]);
+    await item(grad.id, "Gradska stipendija", ["drustvene", "prijava"]);
+    await item(grad.id, "Koncert", ["kultura", "druzenje"]);
+    await item(grad.id, "Poziv", ["drustvene", "prijava"]);
+    expect((await listItems({ communityIds: [grad.id], format: "prijava" })).map((r) => r.title).sort()).toEqual(["Gradska stipendija", "Poziv"]);
+    expect((await listItems({ communityIds: [grad.id], theme: "kultura" })).map((r) => r.title)).toEqual(["Koncert"]);
+    expect(await listFacetCounts({ communityIds: [grad.id] })).toEqual({
+      themes: [
+        { key: "drustvene", n: 2 },
+        { key: "kultura", n: 1 },
+      ],
+      formats: [
+        { key: "prijava", n: 2 },
+        { key: "druzenje", n: 1 },
+      ],
+    });
+    // Prazan opseg = prazan rezultat (npr. tema bez pravila).
+    expect(await listItems({ communityIds: [], topics: [] })).toEqual([]);
   });
 
   it("pošiljatelj se nikad ne veže uz tematsku zajednicu", async () => {

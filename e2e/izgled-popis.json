@@ -1,0 +1,6 @@
+{
+  "cookies": [
+    { "name": "visenda_izgled", "value": "popis", "domain": "localhost", "path": "/", "expires": -1, "httpOnly": false, "secure": false, "sameSite": "Lax" }
+  ],
+  "origins": []
+}

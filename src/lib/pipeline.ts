@@ -1,14 +1,15 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
 import { items as itemsTable } from "@/db/schema";
-import { communities, communityRequests, items, messages, senderRules, type Community, type CommunityRequest, type Message, type NewItem } from "@/db/schema";
+import { communities, communityRequests, items, messageFiles, messages, senderRules, type Community, type CommunityRequest, type Message, type NewItem } from "@/db/schema";
 import { touchData } from "./cache";
-import { CATEGORY_TO_TAG, cleanTags, guessTags, TAG_KEYS } from "./tags";
+import { CATEGORY_FROM_FORMAT, cleanTopicTags, composeTags, FORMAT_FROM_CATEGORY, guessFormat, guessThemes } from "./tags";
+import { posterFromAttachments } from "./posters";
 import { sendPublisherFeedback, type FeedbackInput } from "./feedback";
 import { allow } from "./ratelimit";
 import { senderVerdict } from "./sender-auth";
 import { adminEmail, APP_NAME, configuredBaseUrl, forwarderEmails } from "./config";
-import { extractItems, llmProvider, type ExtractedItem, type Extractor } from "./extract";
+import { extractItems, type ExtractedItem, type Extractor } from "./extract";
 import { canSendEmail, loadReceivedAttachments, sendEmail } from "./resend";
 import { cleanSubject, findForwardedOriginal, parseMailbox, requestKeyFor, slugify, suggestCommunityName } from "./sender";
 import { addDays, dateKey, isValidDateKey, isValidTimeKey, zonedToUtc } from "./time";
@@ -37,6 +38,8 @@ export type InboundEmail = {
   trusted?: boolean;
   /** Automatski ili masovni mail: ne šalje se povratna poruka. */
   automated?: boolean;
+  /** Privitci maila koji nije stigao preko Resenda (opći ulaz, testni mail); spremaju se uz poruku. */
+  attachments?: Attachment[];
 };
 
 export type Attachment = { filename: string; contentType: string; dataBase64: string };
@@ -93,10 +96,6 @@ function safeUrl(u: string | null): string | null {
   }
 }
 
-const CATEGORY_FROM_TAG: Record<string, string | undefined> = Object.fromEntries(
-  Object.entries(CATEGORY_TO_TAG).map(([category, tag]) => [tag, category]),
-);
-
 /** Izvučena stavka → redak u bazi. Vraća null za neispravne ili besmislene datume. */
 export function toNewItem(x: ExtractedItem, communityId: string, messageId: string | null, receivedAt: Date): NewItem | null {
   if (!isValidDateKey(x.start_date)) return null;
@@ -115,6 +114,9 @@ export function toNewItem(x: ExtractedItem, communityId: string, messageId: stri
     if (endsAt && endsAt <= startsAt) endsAt = null;
   }
   const title = x.title.replace(/\s+/g, " ").trim();
+  const text = `${title}\n${x.summary}`;
+  const themes = x.themes.length ? x.themes : guessThemes(text);
+  const format = x.format ?? FORMAT_FROM_CATEGORY[x.category] ?? guessFormat(text, x.kind);
   return {
     communityId,
     messageId,
@@ -129,8 +131,8 @@ export function toNewItem(x: ExtractedItem, communityId: string, messageId: stri
     onlineUrl: safeUrl(x.online_url),
     registrationUrl: safeUrl(x.registration_url),
     organizer: x.organizer,
-    category: x.category !== "other" ? x.category : (CATEGORY_FROM_TAG[x.tags[0] ?? ""] ?? "other"),
-    tags: x.tags.length ? x.tags : guessTags(`${title}\n${x.summary}`),
+    category: x.category !== "other" ? x.category : CATEGORY_FROM_FORMAT[format],
+    tags: composeTags(themes, format),
     confidence: x.confidence,
     dedupeKey: `${x.kind}|${x.start_date}|${slugify(title).slice(0, 60)}`,
   };
@@ -175,8 +177,38 @@ async function defaultNotifyAdmin(request: CommunityRequest, baseUrl: string | n
 }
 
 async function defaultLoadAttachments(message: Message): Promise<Attachment[]> {
-  if (message.provider !== "resend" || !process.env.RESEND_API_KEY || !llmProvider()) return [];
-  return loadReceivedAttachments(message.providerId);
+  if (message.provider === "resend") return process.env.RESEND_API_KEY ? loadReceivedAttachments(message.providerId) : [];
+  const db = await getDb();
+  const rows = await db.select().from(messageFiles).where(eq(messageFiles.messageId, message.id));
+  return rows.map((r) => ({ filename: r.filename, contentType: r.contentType, dataBase64: r.data.toString("base64") }));
+}
+
+const MAX_FILES = 3;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const STORED_TYPE = /^(application\/pdf|image\/(png|jpeg|gif|webp))$/;
+
+/** Privitke maila izvan Resenda spremamo uz poruku, jer se obrada može dogoditi i kasnije (potvrda zajednice). */
+async function storeMessageFiles(messageId: string, files: Attachment[] | undefined): Promise<void> {
+  const usable = (files ?? []).filter((f) => STORED_TYPE.test(f.contentType)).slice(0, MAX_FILES);
+  if (!usable.length) return;
+  const rows = usable
+    .map((f) => ({ messageId, filename: f.filename.slice(0, 200), contentType: f.contentType, data: Buffer.from(f.dataBase64, "base64") }))
+    .filter((r) => r.data.length > 0 && r.data.length <= MAX_FILE_BYTES);
+  if (rows.length) await (await getDb()).insert(messageFiles).values(rows);
+}
+
+const titleWords = (t: string) => new Set(slugify(t).split("-").filter((w) => w.length >= 4));
+
+/**
+ * Za rok bez izričite veze (AI nije naveo događaj): ako je u mailu točno jedan događaj, a naslov roka
+ * dijeli s njim većinu riječi ili govori o prijavi, rok je prijava na taj događaj.
+ */
+export function guessEventFor(deadlineTitle: string, events: { title: string }[]): number | null {
+  if (events.length !== 1) return null;
+  const ev = titleWords(events[0].title);
+  const dl = titleWords(deadlineTitle);
+  const shared = [...ev].filter((w) => dl.has(w)).length;
+  return shared >= Math.max(1, Math.ceil(ev.size / 2)) || (/prijav|registr/i.test(deadlineTitle) && shared >= 1) ? 0 : null;
 }
 
 export async function ingestEmail(email: InboundEmail, deps: PipelineDeps = {}): Promise<IngestResult> {
@@ -228,13 +260,14 @@ export async function ingestEmail(email: InboundEmail, deps: PipelineDeps = {}):
     textBody: text.slice(0, 60_000),
     receivedAt: email.receivedAt,
     auth: email.auth ?? null,
-    hasAttachments: !!email.hasAttachments,
+    hasAttachments: !!email.hasAttachments || !!email.attachments?.length,
     verified: verdict === "trusted",
     automated: !!email.automated,
   };
 
   const insert = async (values: typeof messages.$inferInsert): Promise<Message | null> => {
     const [row] = await db.insert(messages).values(values).onConflictDoNothing().returning();
+    if (row && email.attachments?.length) await storeMessageFiles(row.id, email.attachments);
     return row ?? null;
   };
   const done = (m: Message | null, extra: Partial<IngestResult> = {}): IngestResult =>
@@ -338,12 +371,19 @@ export async function processMessage(messageId: string, deps: PipelineDeps = {},
       receivedAt: message.receivedAt,
       attachments,
     });
+    const posterId = attachments.length ? await posterFromAttachments(attachments) : null;
 
     const itemIds: string[] = [];
+    /** Za svaku izvučenu stavku: spremljeni redak (ili null) i njegove oznake. */
+    const saved: ({ id: string; tags: string[] } | null)[] = [];
     for (const extracted of result.items) {
       const row = toNewItem(extracted, message.communityId, message.id, message.receivedAt);
-      if (!row) continue;
-      const [saved] = await db
+      if (!row) {
+        saved.push(null);
+        continue;
+      }
+      row.posterId = posterId;
+      const [out] = await db
         .insert(items)
         .values(row)
         .onConflictDoUpdate({
@@ -362,14 +402,18 @@ export async function processMessage(messageId: string, deps: PipelineDeps = {},
             organizer: row.organizer,
             category: row.category,
             tags: row.tags,
+            // Ispravak bez plakata zadržava stari plakat.
+            posterId: sql`coalesce(excluded.poster_id, ${items.posterId})`,
             confidence: row.confidence,
             sequence: sql`${items.sequence} + 1`,
             updatedAt: new Date(),
           },
         })
-        .returning({ id: items.id });
-      itemIds.push(saved.id);
+        .returning({ id: items.id, tags: items.tags });
+      itemIds.push(out.id);
+      saved.push(out);
     }
+    await linkDeadlines(db, result.items, saved);
     const status: Message["status"] = itemIds.length ? "published" : "no_items";
     await db.update(messages).set({ status, extractor: result.extractor, processedAt: new Date(), error: null }).where(eq(messages.id, messageId));
     await touchData();
@@ -382,6 +426,29 @@ export async function processMessage(messageId: string, deps: PipelineDeps = {},
     const error = e instanceof Error ? e.message : String(e);
     await db.update(messages).set({ status: "failed", error: error.slice(0, 500), processedAt: new Date() }).where(eq(messages.id, messageId));
     return { status: "failed", itemIds: [], error };
+  }
+}
+
+/**
+ * Rok prijave veže se uz svoj događaj (feed ih prikazuje kao jednu objavu) i dobiva njegove
+ * teme i format. Rok bez događaja ostaje samostalna objava (poziv, stipendija).
+ */
+async function linkDeadlines(db: Db, extracted: ExtractedItem[], saved: ({ id: string; tags: string[] } | null)[]): Promise<void> {
+  const events = extracted.map((x, i) => ({ x, i })).filter(({ x, i }) => x.kind === "event" && saved[i]);
+  for (let i = 0; i < extracted.length; i++) {
+    const x = extracted[i];
+    const row = saved[i];
+    if (x.kind !== "deadline" || !row) continue;
+    let target: number | null = x.event_index !== null && extracted[x.event_index]?.kind === "event" && saved[x.event_index] ? x.event_index : null;
+    if (target === null && x.event_index === null) {
+      const guess = guessEventFor(x.title, events.map((e) => e.x));
+      target = guess === null ? null : events[guess].i;
+    }
+    const event = target === null ? null : saved[target];
+    await db
+      .update(items)
+      .set(event ? { eventId: event.id, tags: event.tags } : { eventId: null })
+      .where(eq(items.id, row.id));
   }
 }
 
@@ -409,7 +476,7 @@ export async function createCommunity(input: { name: string; slug?: string; desc
       description: (input.description ?? "").trim().slice(0, 400),
       // Tematska zajednica nema pošiljatelja: skuplja objave svih organizacija po oznakama.
       kind: topic ? "topic" : "organization",
-      topicTags: topic ? cleanTags(input.topicTags, TAG_KEYS.length) : [],
+      topicTags: topic ? cleanTopicTags(input.topicTags) : [],
     })
     .returning();
   return row;

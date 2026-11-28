@@ -42,19 +42,19 @@ test("zahtjev da se organizacija pridruži stiže administratoru", async ({ page
 
 test("filtar po temi u kalendaru zajednice", async ({ page }) => {
   await page.goto(`/z/${ORG.slug}`);
-  const tags = page.getByRole("group", { name: "Tema" });
-  await tags.getByRole("link", { name: /Radionica/ }).click();
-  await expect(page).toHaveURL(/tema=radionica/);
-  await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
-  await expect(page.getByRole("button", { name: new RegExp(LECTURE) })).toHaveCount(0);
-  await tags.getByRole("link", { name: "Sve teme" }).click();
+  const themes = page.getByRole("group", { name: "Tema" });
+  await themes.getByRole("link", { name: /Poduzetništvo i karijera/ }).click();
+  await expect(page).toHaveURL(/tema=poduzetnistvo/);
+  await expect(page.getByRole("button", { name: new RegExp(LECTURE) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toHaveCount(0);
+  await themes.getByRole("link", { name: "Sve teme" }).click();
   await expect(page.getByRole("button", { name: new RegExp(LECTURE) }).first()).toBeVisible();
 });
 
 test("tematska zajednica skuplja objave organizacija i radi kao obična", async ({ page, request }) => {
   await page.goto(`/z/${TOPIC.slug}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(TOPIC.name);
-  await expect(page.getByText("Objave svih organizacija s oznakom")).toBeVisible();
+  await expect(page.getByText("Objave svih organizacija u formatu")).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(LECTURE) })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Zaprati zajednicu" })).toHaveCount(1);
@@ -69,13 +69,13 @@ test("tematska zajednica skuplja objave organizacija i radi kao obična", async 
   expect(stavke.stavke[0].organizacija).toBe(ORG.name);
 });
 
-test("oznake na objavi vode na sve objave te teme", async ({ page }) => {
+test("tema na objavi vodi na sve objave te teme", async ({ page }) => {
   await page.goto(`/z/${ORG.slug}`);
-  await page.getByRole("button", { name: new RegExp(LECTURE) }).filter({ hasNotText: "Prijave" }).first().click();
+  await page.getByRole("button", { name: new RegExp(LECTURE) }).first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("list", { name: "Teme" })).toContainText("Karijera i praksa");
-  await dialog.getByRole("link", { name: "Karijera i praksa" }).click();
-  await expect(page).toHaveURL(/\/\?tema=karijera/);
+  await expect(dialog.getByRole("list", { name: "Teme i format" })).toContainText("Poduzetništvo i karijera");
+  await dialog.getByRole("link", { name: "Poduzetništvo i karijera" }).click();
+  await expect(page).toHaveURL(/\/\?tema=poduzetnistvo/);
   await expect(page.getByRole("button", { name: new RegExp(LECTURE) }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toHaveCount(0);
 });

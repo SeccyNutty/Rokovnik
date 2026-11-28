@@ -61,7 +61,8 @@ export default async function MyCalendarPage({ searchParams }: { searchParams: P
             basePath="/moj"
             params={params}
             communityIds={scope.communityIds}
-            anyTags={scope.anyTags}
+            topics={scope.topics}
+            page="moj"
             itemIds={state.saved}
             showCommunity
             empty={

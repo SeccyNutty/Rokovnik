@@ -7,7 +7,7 @@ import { Subscribe } from "@/components/Subscribe";
 import { baseUrl } from "@/lib/base-url";
 import { inboundAddress } from "@/lib/config";
 import { getCommunityBySlug, scopeFor } from "@/lib/queries";
-import { tagLabel } from "@/lib/tags";
+import { tagLabel, topicRule } from "@/lib/tags";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,14 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const address = inboundAddress();
   const topic = community.kind === "topic";
   const scope = scopeFor([community]);
-  const topicTags = community.topicTags.map((t) => ({ key: t, label: tagLabel(t) }));
+  const rule = topicRule(community.topicTags);
+  const orList = (keys: string[]) =>
+    keys.map((k, i) => (
+      <span key={k}>
+        {i ? (i === keys.length - 1 ? " ili " : ", ") : ""}
+        <b>{tagLabel(k)}</b>
+      </span>
+    ));
 
   return (
     <div className="split">
@@ -46,13 +53,10 @@ export default async function CommunityPage({ params, searchParams }: Props) {
           {community.description ? <p className="lead">{community.description}</p> : null}
           {topic ? (
             <p className="note" style={{ marginTop: 6 }}>
-              Objave svih organizacija s oznakom {topicTags.map((t, i) => (
-                <span key={t.key}>
-                  {i ? (i === topicTags.length - 1 ? " ili " : ", ") : ""}
-                  <b>{t.label}</b>
-                </span>
-              ))}
-              .
+              Objave svih organizacija
+              {rule.themes.length ? <> s temom {orList(rule.themes)}</> : null}
+              {rule.themes.length && rule.formats.length ? " i" : null}
+              {rule.formats.length ? <> u formatu {orList(rule.formats)}</> : null}.
             </p>
           ) : null}
           <div className="only-mobile" style={{ marginTop: 14 }}>
@@ -66,7 +70,8 @@ export default async function CommunityPage({ params, searchParams }: Props) {
           basePath={`/z/${community.slug}`}
           params={sp}
           communityIds={scope.communityIds}
-          anyTags={scope.anyTags}
+          topics={scope.topics}
+          page="zajednica"
           showCommunity={topic}
           empty={
             <div className="empty">

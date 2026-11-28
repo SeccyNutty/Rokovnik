@@ -42,7 +42,7 @@ export function CommunitySettings(props: {
             <input id={`cd-${id}`} name="description" defaultValue={c.description} maxLength={400} disabled={!props.admin} />
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
-            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Oznake koje tema skuplja (iz svih organizacija)</span>
+            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Što tema skuplja iz svih organizacija: objave s jednom od tema i jednim od formata</span>
           </div>
           <TagCheckboxes name="topicTags" selected={c.topicTags} idPrefix={`tt-${id.slice(0, 8)}`} />
           <div className="linkrow">

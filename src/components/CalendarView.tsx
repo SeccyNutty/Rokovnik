@@ -1,12 +1,16 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { baseUrl } from "@/lib/base-url";
-import { listItems, listTagCounts, listUpcoming, toView } from "@/lib/queries";
-import { isTag, tagLabel } from "@/lib/tags";
+import { isFeedLayout, LAYOUT_COOKIE, randomLayout, type FeedLayout, type TrackPage, type ViewLayout } from "@/lib/feed-layout";
+import { listFacetCounts, listItems, listPosts, listUpcoming, toPostView, toView } from "@/lib/queries";
+import { isFormat, isTheme, tagLabel, type TopicRule } from "@/lib/tags";
 import { addDays, dateKey, formatDateLong, isValidDateKey, MONTHS_NOMINATIVE, WEEKDAYS_SHORT, weekdayOfKey, zonedToUtc } from "@/lib/time";
 import { Agenda } from "./Agenda";
 import { IconNext, IconPrev } from "./icons";
+import { LayoutTracker } from "./LayoutTracker";
 import { LinkHint } from "./LinkHint";
+import { PostFeed } from "./PostFeed";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -24,41 +28,88 @@ function hrefWith(basePath: string, params: SearchParams, changes: Record<string
 }
 
 /**
- * Kalendar zajednice (ili više njih): popis po danima ili mjesec, s filtrom
- * "sve / događaji / rokovi". Stanje je u adresi, pa radi i bez JavaScripta.
+ * Feed objava (popis ili kartice) i mjesečni kalendar, s filtrima tema, formata i otvorenih
+ * prijava. Stanje filtara je u adresi, pa radi i bez JavaScripta; izgled feeda pamti kolačić.
+ *
+ * Ugrađeni kalendar (widget, `external`) ostaje kalendar stavki: događaji i rokovi zasebno,
+ * s filtrom "sve / događaji / rokovi".
  */
 export async function CalendarView(props: {
   basePath: string;
   params: SearchParams;
   communityIds?: string[];
-  /** Oznake tematskih zajednica: stavke s barem jednom od njih. */
-  anyTags?: string[];
+  /** Pravila tematskih zajednica: objave s njihovim temama i formatima. */
+  topics?: TopicRule[];
   /** Pojedinačno spremljene stavke, uz stavke odabranih zajednica. */
   itemIds?: string[];
   showCommunity: boolean;
   empty: ReactNode;
-  /** Najviše stavki u popisu (zadano 150). */
+  /** Najviše objava u feedu (zadano 150). */
   limit?: number;
   /** Ugrađeni kalendar: stavke se otvaraju u novoj kartici. */
   external?: boolean;
   /** Sakrij filtre i izbor prikaza (ugrađeni kalendar s fiksnim postavkama). */
   hideControls?: boolean;
+  /** Stranica za mjerenje izgleda feeda (nije potrebno za ugrađeni kalendar). */
+  page?: TrackPage;
 }) {
   const { basePath, params } = props;
-  const vrsta = one(params.vrsta);
-  const kind = vrsta === "rokovi" ? "deadline" : vrsta === "dogadaji" ? "event" : undefined;
+  const widget = !!props.external;
   const month = one(params.prikaz) === "mjesec";
-  const temaParam = one(params.tema);
-  const tag = isTag(temaParam) ? temaParam : undefined;
   const now = new Date();
   const todayKey = dateKey(now);
-  const scope = { communityIds: props.communityIds, anyTags: props.anyTags, itemIds: props.itemIds };
-  const [origin, tagCounts] = await Promise.all([baseUrl(), props.hideControls ? Promise.resolve([]) : listTagCounts({ ...scope, kind }, now)]);
-  // Odabrana tema ostaje u izborniku i kad trenutno nema objava.
-  const shownTags = tagCounts.slice(0, 14);
-  if (tag && !shownTags.some((t) => t.key === tag)) shownTags.push({ key: tag, n: 0 });
+  const scope = { communityIds: props.communityIds, topics: props.topics, itemIds: props.itemIds };
 
-  const controls = props.hideControls ? null : (
+  // Ugrađeni kalendar: vrsta (događaji/rokovi), bez tema i formata.
+  const vrsta = widget ? one(params.vrsta) : undefined;
+  const kind = vrsta === "rokovi" ? "deadline" : vrsta === "dogadaji" ? "event" : undefined;
+  const themeParam = widget ? undefined : one(params.tema);
+  const formatParam = widget ? undefined : one(params.format);
+  const theme = isTheme(themeParam) ? themeParam : undefined;
+  const format = isFormat(formatParam) ? formatParam : undefined;
+  const openOnly = !widget && one(params.prijave) === "otvorene";
+
+  // Izgled feeda: izbor iz prekidača, zapamćeni izbor ili nasumična dodjela.
+  let layout: FeedLayout = "popis";
+  if (!widget) {
+    const asked = one(params.izgled);
+    const saved = (await cookies()).get(LAYOUT_COOKIE)?.value;
+    layout = isFeedLayout(asked) ? asked : isFeedLayout(saved) ? saved : randomLayout();
+  }
+  const viewLayout: ViewLayout = month ? "mjesec" : layout;
+
+  const [origin, facets] = await Promise.all([
+    baseUrl(),
+    widget || props.hideControls ? Promise.resolve({ themes: [], formats: [] }) : listFacetCounts(scope, now),
+  ]);
+  // Odabrana tema ili format ostaju u izborniku i kad trenutno nema objava.
+  const shownThemes = facets.themes.slice(0, 12);
+  if (theme && !shownThemes.some((t) => t.key === theme)) shownThemes.push({ key: theme, n: 0 });
+  const shownFormats = facets.formats.slice(0, 12);
+  if (format && !shownFormats.some((t) => t.key === format)) shownFormats.push({ key: format, n: 0 });
+
+  const facetRow = (label: string, param: "tema" | "format", list: { key: string; n: number }[], current: string | undefined, all: string) =>
+    list.length > 1 || current ? (
+      <div className="chips chips--tags" role="group" aria-label={label}>
+        <span className="chips__label" aria-hidden="true">
+          {label}
+        </span>
+        <Link className="chip chip--tag" href={hrefWith(basePath, params, { [param]: null, dan: null })} aria-current={!current ? "true" : undefined}>
+          {all}
+          <LinkHint />
+        </Link>
+        {list.map((t) => (
+          <Link key={t.key} className="chip chip--tag" href={hrefWith(basePath, params, { [param]: t.key, dan: null })} aria-current={current === t.key ? "true" : undefined}>
+            {tagLabel(t.key)}
+            {t.n ? <span className="chip__n">{t.n}</span> : null}
+            <LinkHint />
+          </Link>
+        ))}
+      </div>
+    ) : null;
+
+  const reset = { prikaz: null, m: null, dan: null };
+  const controls = props.hideControls ? null : widget ? (
     <div className="controls">
       <div className="chips" role="group" aria-label="Vrsta">
         <Link className="chip" href={hrefWith(basePath, params, { vrsta: null, dan: null })} aria-current={!kind ? "true" : undefined}>
@@ -77,7 +128,7 @@ export async function CalendarView(props: {
         </Link>
       </div>
       <div className="seg" role="group" aria-label="Prikaz">
-        <Link href={hrefWith(basePath, params, { prikaz: null, m: null, dan: null })} aria-current={!month ? "true" : undefined}>
+        <Link href={hrefWith(basePath, params, reset)} aria-current={!month ? "true" : undefined}>
           Popis
           <LinkHint />
         </Link>
@@ -86,30 +137,64 @@ export async function CalendarView(props: {
           <LinkHint />
         </Link>
       </div>
-      {shownTags.length > 1 || tag ? (
-        <div className="chips chips--tags" role="group" aria-label="Tema">
-          <Link className="chip chip--tag" href={hrefWith(basePath, params, { tema: null, dan: null })} aria-current={!tag ? "true" : undefined}>
-            Sve teme
-            <LinkHint />
-          </Link>
-          {shownTags.map((t) => (
-            <Link key={t.key} className="chip chip--tag" href={hrefWith(basePath, params, { tema: t.key, dan: null })} aria-current={tag === t.key ? "true" : undefined}>
-              {tagLabel(t.key)}
-              {t.n ? <span className="chip__n">{t.n}</span> : null}
-              <LinkHint />
-            </Link>
-          ))}
-        </div>
-      ) : null}
+    </div>
+  ) : (
+    <div className="controls">
+      <div className="seg seg--layout" role="group" aria-label="Izgled">
+        <Link href={hrefWith(basePath, params, { ...reset, izgled: "popis" })} aria-current={viewLayout === "popis" ? "true" : undefined}>
+          Popis
+          <LinkHint />
+        </Link>
+        <Link href={hrefWith(basePath, params, { ...reset, izgled: "objave" })} aria-current={viewLayout === "objave" ? "true" : undefined}>
+          Objave
+          <LinkHint />
+        </Link>
+        <Link href={hrefWith(basePath, params, { prikaz: "mjesec", izgled: null })} aria-current={month ? "true" : undefined}>
+          Mjesec
+          <LinkHint />
+        </Link>
+      </div>
+      <div className="chips" role="group" aria-label="Prijave">
+        <Link
+          className="chip"
+          href={hrefWith(basePath, params, { prijave: openOnly ? null : "otvorene", dan: null })}
+          aria-current={openOnly ? "true" : undefined}
+          aria-pressed={openOnly}
+        >
+          <span className="chip__dot chip__dot--rok" />
+          Otvorene prijave
+          <LinkHint />
+        </Link>
+      </div>
+      {facetRow("Tema", "tema", shownThemes, theme, "Sve teme")}
+      {facetRow("Format", "format", shownFormats, format, "Svi formati")}
     </div>
   );
+  const tracker = widget || !props.page ? null : <LayoutTracker layout={viewLayout} page={props.page} />;
 
   if (!month) {
-    const rows = await listUpcoming({ ...scope, kind, tag, limit: props.limit ?? 150 }, now);
+    if (widget) {
+      const rows = await listUpcoming({ ...scope, kind, limit: props.limit ?? 150 }, now);
+      return (
+        <>
+          {controls}
+          <Agenda items={rows.map((r) => toView(r, origin, now))} todayKey={todayKey} showCommunity={props.showCommunity} empty={props.empty} external />
+        </>
+      );
+    }
+    const posts = await listPosts({ ...scope, theme, format, open: openOnly, limit: props.limit ?? 150 }, now);
     return (
       <>
+        {tracker}
         {controls}
-        <Agenda items={rows.map((r) => toView(r, origin, now))} todayKey={todayKey} showCommunity={props.showCommunity} empty={props.empty} external={props.external} />
+        <PostFeed
+          posts={posts.map((p) => toPostView(p, origin, now))}
+          layout={layout}
+          page={props.page ?? "naslovna"}
+          todayKey={todayKey}
+          showCommunity={props.showCommunity}
+          empty={props.empty}
+        />
       </>
     );
   }
@@ -127,7 +212,7 @@ export async function CalendarView(props: {
   const cells: string[] = [];
   for (let k = gridStart; k <= gridEnd; k = addDays(k, 1)) cells.push(k);
 
-  const rows = await listItems({ ...scope, kind, tag, from: zonedToUtc(gridStart), to: zonedToUtc(addDays(gridEnd, 1)), limit: 400 });
+  const rows = await listItems({ ...scope, kind, theme, format, from: zonedToUtc(gridStart), to: zonedToUtc(addDays(gridEnd, 1)), limit: 400 });
   const byDay = new Map<string, typeof rows>();
   for (const r of rows) {
     const start = dateKey(r.startsAt);
@@ -149,6 +234,7 @@ export async function CalendarView(props: {
 
   return (
     <>
+      {tracker}
       {controls}
       <div className="month">
         <div className="month__bar">

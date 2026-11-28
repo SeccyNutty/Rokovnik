@@ -94,8 +94,13 @@ export async function testMailAction(form: FormData): Promise<void> {
   const from = str(form, "from");
   const text = str(form, "text");
   if (!from.includes("@") || !text) redirect("/admin?poruka=test-nepotpun#test");
+  const file = form.get("plakat");
+  const attachments =
+    file instanceof File && file.size > 0 && file.size <= 4 * 1024 * 1024 && /^image\/(jpeg|png|webp)$|^application\/pdf$/.test(file.type)
+      ? [{ filename: file.name, contentType: file.type, dataBase64: Buffer.from(await file.arrayBuffer()).toString("base64") }]
+      : undefined;
   const result = await ingestEmail(
-    { provider: "test", providerId: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, from, subject: str(form, "subject"), text, receivedAt: new Date(), trusted: true },
+    { provider: "test", providerId: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, from, subject: str(form, "subject"), text, receivedAt: new Date(), trusted: true, attachments },
     { baseUrl: await baseUrl() },
   );
   revalidatePath("/", "layout");

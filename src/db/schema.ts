@@ -1,5 +1,7 @@
 import {
+  type AnyPgColumn,
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -13,6 +15,13 @@ import {
 import { sql } from "drizzle-orm";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+/** Binarni podaci (plakati, privitci). postgres-js vraća Buffer, PGlite Uint8Array: oboje postaje Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => "bytea",
+  toDriver: (v) => v,
+  fromDriver: (v) => (Buffer.isBuffer(v) ? v : Buffer.from(v)),
+});
 
 /** Zajednica = prostor jedne organizacije (FSB, UNIZG, Grad Zagreb…). */
 export const communities = pgTable("communities", {
@@ -135,8 +144,12 @@ export const items = pgTable(
     registrationUrl: text("registration_url"),
     organizer: text("organizer"),
     category: text("category").notNull().default("other"),
-    /** Oznake (teme) iz src/lib/tags.ts. */
+    /** Teme (1–2) i format (jedan) iz src/lib/tags.ts. */
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Rok prijave na događaj: veza na događaj iz istog maila. Feed ih prikazuje kao jednu objavu. */
+    eventId: uuid("event_id").references((): AnyPgColumn => items.id, { onDelete: "set null" }),
+    /** Plakat iz privitka maila. */
+    posterId: uuid("poster_id").references(() => posters.id, { onDelete: "set null" }),
     confidence: real("confidence").notNull().default(1),
     status: text("status").$type<ItemStatus>().notNull().default("published"),
     dedupeKey: text("dedupe_key").notNull(),
@@ -151,8 +164,63 @@ export const items = pgTable(
     // Kalendar jedne zajednice: nadolazeće stavke poredane po početku.
     index("items_community_starts_idx").on(t.communityId, t.startsAt),
     index("items_tags_idx").using("gin", t.tags),
+    index("items_event_idx").on(t.eventId),
   ],
 );
+
+/** Plakat (smanjena slika iz privitka). Isti sadržaj sprema se jednom. */
+export const posters = pgTable("posters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sha256: text("sha256").notNull().unique(),
+  contentType: text("content_type").notNull(),
+  width: integer("width"),
+  height: integer("height"),
+  bytes: bytea("bytes").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/**
+ * Privitci maila koji nije stigao preko Resenda (opći ulaz, testni mail iz administracije).
+ * Resendove privitke dohvaćamo iz njihovog API-ja, pa se ne spremaju.
+ */
+export const messageFiles = pgTable("message_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  messageId: uuid("message_id")
+    .notNull()
+    .references(() => messages.id, { onDelete: "cascade" }),
+  filename: text("filename").notNull().default(""),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/**
+ * Mjerenje izgleda feeda (popis / objave / mjesec). Bez osobnih podataka: posjetitelj je
+ * sažetak IP adrese i preglednika s tajnom koja vrijedi jedan dan (daily_salts).
+ */
+export const feedEvents = pgTable(
+  "feed_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Dan po zagrebačkom vremenu, "YYYY-MM-DD". */
+    day: text("day").notNull(),
+    /** "assign" (prva dodjela izgleda), "view", "switch", "open". */
+    kind: text("kind").notNull(),
+    layout: text("layout").notNull(),
+    fromLayout: text("from_layout"),
+    page: text("page").notNull(),
+    itemId: uuid("item_id"),
+    visitor: text("visitor").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("feed_events_day_idx").on(t.day)],
+);
+
+/** Dnevna tajna za anonimni ključ posjetitelja; stara se briše. */
+export const dailySalts = pgTable("daily_salts", {
+  day: text("day").primaryKey(),
+  salt: text("salt").notNull(),
+});
 
 /** Korisnički račun (prijava putem Googlea). Uloga "organizacija" proizlazi iz tablice communityManagers. */
 export const users = pgTable("users", {
@@ -258,3 +326,4 @@ export type CommunityRequest = typeof communityRequests.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
+export type Poster = typeof posters.$inferSelect;

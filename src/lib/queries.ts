@@ -1,13 +1,13 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { communities, communityManagers, communityRequests, items, messages, organizationRequests, senderRules, type Community, type Item } from "@/db/schema";
 import { cachedQuery } from "./cache";
 import { addEventLinks, type AddLinks } from "./calendar-links";
-import { CATEGORY_LABELS, type Category } from "./extract/types";
 import type { IcsItem } from "./ics";
+import { posterUrl } from "./posters";
 import { candidateDomains } from "./sender";
-import { tagLabel } from "./tags";
-import { dateKey, formatWhen, startOfToday, timeKey } from "./time";
+import { formatOf, isFormat, isTheme, tagLabel, themesOf, topicRule, type TopicRule } from "./tags";
+import { dateKey, formatDateLong, formatDateShort, formatWhen, startOfToday, timeKey } from "./time";
 
 /**
  * Datum kao parametar u ručno pisanom SQL-u. Pogon postgres-js ne prima Date izvan stupca
@@ -17,10 +17,19 @@ const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
 
 /** Polje teksta kao parametar (radi jednako u postgres-js i PGlite). */
 const textArray = (xs: string[]) => sql`ARRAY[${sql.join(xs.map((x) => sql`${x}`), sql`, `)}]::text[]`;
-const hasAnyTag = (xs: string[]) => sql`${items.tags} && ${textArray(xs)}`;
+const overlaps = (xs: string[]) => sql`${items.tags} && ${textArray(xs)}`;
 const hasTag = (x: string) => sql`${x} = ANY(${items.tags})`;
 
+/** Uvjet tematske zajednice: jedna od tema (ako su zadane) I jedan od formata (ako su zadani). */
+function topicCondition(r: TopicRule): SQL | undefined {
+  const parts = [r.themes.length ? overlaps(r.themes) : undefined, r.formats.length ? overlaps(r.formats) : undefined].filter((x): x is SQL => !!x);
+  if (!parts.length) return undefined;
+  return parts.length === 1 ? parts[0] : and(...parts);
+}
+
 export type ItemRow = Item & { communityName: string; communitySlug: string };
+
+type Chip = { key: string; label: string };
 
 /** Stavka pripremljena za prikaz: svi tekstovi termina izračunati su na poslužitelju. */
 export type ItemView = {
@@ -38,13 +47,43 @@ export type ItemView = {
   onlineUrl: string | null;
   registrationUrl: string | null;
   organizer: string | null;
+  /** Format objave (npr. "Radionica"); za popis i opis. */
   categoryLabel: string | null;
-  tags: { key: string; label: string }[];
+  themes: Chip[];
+  format: Chip | null;
   communityName: string;
   communitySlug: string;
   links: AddLinks;
   pageUrl: string;
+  posterUrl: string | null;
   unsure: boolean;
+};
+
+/** Prijava na objavu: rok (ako postoji) i poveznica. */
+export type Registration = {
+  /** "none": nema prijave; "open": prijave su otvorene; "closed": rok je prošao. */
+  status: "none" | "open" | "closed";
+  /** "do 5. 12." ili "do 5. 12. u 12:00"; null ako nema roka. */
+  deadline: string | null;
+  /** Puni opis roka za opis objave. */
+  deadlineLong: string | null;
+  url: string | null;
+};
+
+/**
+ * Objava u feedu: događaj (s rokom prijave, ako ga ima) ili samostalni poziv (rok bez događaja).
+ * Kalendari i dalje rade sa stavkama, pa rok ima i svoj datum u kalendaru.
+ */
+export type PostView = ItemView & {
+  /** Samostalni poziv: stipendija, natječaj, prijava bez događaja. */
+  isCall: boolean;
+  /** "četvrtak, 10. prosinca 2026." (za višednevni: raspon). */
+  dateLabel: string;
+  /** "16:00–18:00", "16:00", "cijeli dan", "do 12:00" ili "". */
+  timeRange: string;
+  /** Mjesto ili "Online". */
+  place: string | null;
+  registration: Registration;
 };
 
 export function toIcs(r: ItemRow): IcsItem {
@@ -76,7 +115,7 @@ export function toView(r: ItemRow, baseUrl: string, now = new Date()): ItemView 
   if (r.kind === "deadline") timeLabel = r.allDay ? "" : `do ${timeKey(r.startsAt)}`;
   else if (ongoing) timeLabel = "traje";
   else timeLabel = r.allDay ? "cijeli dan" : timeKey(r.startsAt);
-  const category = r.category as Category;
+  const format = formatOf(r.tags);
   return {
     id: r.id,
     kind: r.kind,
@@ -90,13 +129,60 @@ export function toView(r: ItemRow, baseUrl: string, now = new Date()): ItemView 
     onlineUrl: r.onlineUrl,
     registrationUrl: r.registrationUrl,
     organizer: r.organizer,
-    categoryLabel: r.tags?.length ? tagLabel(r.tags[0]) : category !== "other" && CATEGORY_LABELS[category] ? CATEGORY_LABELS[category] : null,
-    tags: (r.tags ?? []).map((key) => ({ key, label: tagLabel(key) })),
+    categoryLabel: format ? tagLabel(format) : null,
+    themes: themesOf(r.tags).map((key) => ({ key, label: tagLabel(key) })),
+    format: format ? { key: format, label: tagLabel(format) } : null,
     communityName: r.communityName,
     communitySlug: r.communitySlug,
     links: addEventLinks(toIcs(r), baseUrl),
     pageUrl: `${baseUrl}/d/${r.id}`,
+    posterUrl: r.posterId ? posterUrl(r.posterId) : null,
     unsure: r.confidence < 0.5,
+  };
+}
+
+/** Je li rok još otvoren: rok bez vremena vrijedi do kraja dana. */
+function deadlineOpen(d: ItemRow, now: Date): boolean {
+  return d.allDay ? dateKey(d.startsAt) >= dateKey(now) : d.startsAt.getTime() >= now.getTime();
+}
+
+function deadlineLabels(d: ItemRow, now: Date): { short: string; long: string } {
+  const key = dateKey(d.startsAt);
+  const year = Number(dateKey(now).slice(0, 4));
+  const time = d.allDay ? "" : ` u ${timeKey(d.startsAt)}`;
+  return { short: `do ${formatDateShort(key, year)}${time}`, long: `${formatDateLong(key)}${d.allDay ? "" : `, do ${timeKey(d.startsAt)}`}` };
+}
+
+/** Objava za prikaz: glavna stavka (događaj ili poziv) i rok prijave vezan uz događaj. */
+export function toPostView(post: PostRow, baseUrl: string, now = new Date()): PostView {
+  const r = post.item;
+  const view = toView(post.deadline && !r.posterId && post.deadline.posterId ? { ...r, posterId: post.deadline.posterId } : r, baseUrl, now);
+  const isCall = r.kind === "deadline";
+  const startKey = dateKey(r.startsAt);
+  const endKey = r.endsAt ? dateKey(r.endsAt) : startKey;
+  let timeRange = "";
+  if (isCall) timeRange = r.allDay ? "" : `do ${timeKey(r.startsAt)}`;
+  else if (!r.allDay) timeRange = r.endsAt && endKey === startKey ? `${timeKey(r.startsAt)}–${timeKey(r.endsAt)}` : timeKey(r.startsAt);
+  else timeRange = "cijeli dan";
+  const dateLabel = !isCall && endKey !== startKey ? `${formatDateLong(startKey)} – ${formatDateLong(endKey)}` : formatDateLong(startKey);
+
+  const deadline = isCall ? r : post.deadline;
+  const url = r.registrationUrl ?? post.deadline?.registrationUrl ?? null;
+  let registration: Registration;
+  if (deadline) {
+    const labels = deadlineLabels(deadline, now);
+    registration = { status: deadlineOpen(deadline, now) ? "open" : "closed", deadline: labels.short, deadlineLong: labels.long, url };
+  } else {
+    registration = { status: url ? "open" : "none", deadline: null, deadlineLong: null, url };
+  }
+  return {
+    ...view,
+    registrationUrl: url,
+    isCall,
+    dateLabel,
+    timeRange,
+    place: r.location ?? (r.onlineUrl ? "Online" : null),
+    registration,
   };
 }
 
@@ -117,6 +203,8 @@ const itemColumns = {
   organizer: items.organizer,
   category: items.category,
   tags: items.tags,
+  eventId: items.eventId,
+  posterId: items.posterId,
   confidence: items.confidence,
   status: items.status,
   dedupeKey: items.dedupeKey,
@@ -128,22 +216,25 @@ const itemColumns = {
 };
 
 /**
- * Opseg stavki: zajednice organizacija, oznake (tematske zajednice) i pojedinačno spremljene
- * stavke, spojeni s ILI. Ako nijedno nije zadano, opseg su sve objave; ako je zadano, ali je
- * sve prazno, rezultat je prazan.
+ * Opseg stavki: zajednice organizacija, tematske zajednice (teme i formati) i pojedinačno
+ * spremljene stavke, spojeni s ILI. Ako nijedno nije zadano, opseg su sve objave; ako je
+ * zadano, ali je sve prazno, rezultat je prazan.
  */
 export type Scope = {
   communityIds?: string[];
-  /** Stavke koje imaju barem jednu od ovih oznaka (tematske zajednice). */
-  anyTags?: string[];
-  /** Pojedinačno spremljene stavke. */
+  /** Pravila tematskih zajednica. */
+  topics?: TopicRule[];
+  /** Pojedinačno spremljene stavke (uz njih i rokovi vezani uz spremljeni događaj). */
   itemIds?: string[];
 };
 
+/** Suženje feeda: tema, format, samo objave s otvorenom prijavom. */
+export type Facets = { theme?: string; format?: string; open?: boolean };
+
 export type ItemFilter = Scope & {
   kind?: "event" | "deadline";
-  /** Sužavanje na jednu oznaku (filtar "Tema"). */
-  tag?: string;
+  theme?: string;
+  format?: string;
   /** Stavke koje još traju ili počinju nakon ovog trenutka. */
   from?: Date;
   /** Stavke koje počinju prije ovog trenutka. */
@@ -153,29 +244,44 @@ export type ItemFilter = Scope & {
 };
 
 /** SQL uvjet opsega; null znači "sigurno prazno", undefined "bez ograničenja". */
-function scopeCondition(f: Scope) {
-  if (f.communityIds === undefined && f.anyTags === undefined && f.itemIds === undefined) return undefined;
-  const parts = [];
+function scopeCondition(f: Scope): SQL | null | undefined {
+  if (f.communityIds === undefined && f.topics === undefined && f.itemIds === undefined) return undefined;
+  const parts: SQL[] = [];
   if (f.communityIds?.length) parts.push(inArray(items.communityId, f.communityIds));
-  if (f.anyTags?.length) parts.push(hasAnyTag(f.anyTags));
-  if (f.itemIds?.length) parts.push(inArray(items.id, f.itemIds));
+  for (const t of f.topics ?? []) {
+    const c = topicCondition(t);
+    if (c) parts.push(c);
+  }
+  if (f.itemIds?.length) parts.push(or(inArray(items.id, f.itemIds), inArray(items.eventId, f.itemIds))!);
   if (!parts.length) return null;
-  return parts.length === 1 ? parts[0] : or(...parts);
+  return parts.length === 1 ? parts[0] : or(...parts)!;
 }
 
-/** Opseg za skup zajednica: organizacije po id-u, tematske po oznakama. */
-export function scopeFor(cs: Pick<Community, "id" | "kind" | "topicTags">[]): { communityIds: string[]; anyTags: string[] } {
+const facetConditions = (f: { theme?: string; format?: string }) => [
+  f.theme && isTheme(f.theme) ? hasTag(f.theme) : undefined,
+  f.format && isFormat(f.format) ? hasTag(f.format) : undefined,
+];
+
+/** Opseg za skup zajednica: organizacije po id-u, tematske po pravilima. */
+export function scopeFor(cs: Pick<Community, "id" | "kind" | "topicTags">[]): { communityIds: string[]; topics: TopicRule[] } {
   return {
     communityIds: cs.filter((c) => c.kind !== "topic").map((c) => c.id),
-    anyTags: [...new Set(cs.filter((c) => c.kind === "topic").flatMap((c) => c.topicTags))],
+    topics: cs.filter((c) => c.kind === "topic" && c.topicTags.length).map((c) => topicRule(c.topicTags)),
   };
 }
 
-export async function scopeForIds(ids: string[]): Promise<{ communityIds: string[]; anyTags: string[] }> {
-  if (!ids.length) return { communityIds: [], anyTags: [] };
+export async function scopeForIds(ids: string[]): Promise<{ communityIds: string[]; topics: TopicRule[] }> {
+  if (!ids.length) return { communityIds: [], topics: [] };
   const db = await getDb();
   return scopeFor(await db.select().from(communities).where(inArray(communities.id, ids)));
 }
+
+const sorted = (xs?: string[]) => (xs ? [...xs].sort() : undefined);
+const sortedTopics = (ts?: TopicRule[]) =>
+  ts
+    ?.map((t) => ({ themes: [...t.themes].sort(), formats: [...t.formats].sort() }))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+const scopeKey = (f: Scope): Scope => ({ communityIds: sorted(f.communityIds), topics: sortedTopics(f.topics), itemIds: sorted(f.itemIds) });
 
 /** Filtar u obliku pogodnom za ključ predmemorije: datumi kao ISO tekst, polja poredana. */
 type ItemFilterKey = Omit<ItemFilter, "from" | "to"> & { from?: string; to?: string };
@@ -184,17 +290,14 @@ const listItemsCached = cachedQuery("stavke", (k: ItemFilterKey) =>
   listItemsFresh({ ...k, from: k.from ? new Date(k.from) : undefined, to: k.to ? new Date(k.to) : undefined }),
 );
 
-const sorted = (xs?: string[]) => (xs ? [...xs].sort() : undefined);
-
 /** Stavke prema filtru. Javni upiti idu kroz predmemoriju; administracija (includeHidden) uvijek čita bazu. */
 export function listItems(f: ItemFilter = {}): Promise<ItemRow[]> {
   if (f.includeHidden) return listItemsFresh(f);
   return listItemsCached({
-    communityIds: sorted(f.communityIds),
-    anyTags: sorted(f.anyTags),
-    itemIds: sorted(f.itemIds),
+    ...scopeKey(f),
     kind: f.kind,
-    tag: f.tag,
+    theme: f.theme,
+    format: f.format,
     from: f.from?.toISOString(),
     to: f.to?.toISOString(),
     limit: f.limit,
@@ -209,7 +312,7 @@ async function listItemsFresh(f: ItemFilter = {}): Promise<ItemRow[]> {
     f.includeHidden ? undefined : eq(items.status, "published"),
     scope,
     f.kind ? eq(items.kind, f.kind) : undefined,
-    f.tag ? hasTag(f.tag) : undefined,
+    ...facetConditions(f),
     f.from ? gte(sql`coalesce(${items.endsAt}, ${items.startsAt})`, ts(f.from)) : undefined,
     f.to ? lt(items.startsAt, f.to) : undefined,
   ].filter(Boolean);
@@ -222,11 +325,84 @@ async function listItemsFresh(f: ItemFilter = {}): Promise<ItemRow[]> {
     .limit(f.limit ?? 200);
 }
 
-/** Koliko nadolazećih objava ima koja oznaka u opsegu (za filtar "Tema"). */
-const tagCountsCached = cachedQuery("oznake", async (k: Scope & { kind?: "event" | "deadline"; from: string }) => {
+export function listUpcoming(f: Omit<ItemFilter, "from"> = {}, now = new Date()): Promise<ItemRow[]> {
+  return listItems({ ...f, from: startOfToday(now) });
+}
+
+// ── Objave (feed) ─────────────────────────────────────────────────────────────
+
+export type PostRow = { item: ItemRow; deadline: ItemRow | null };
+export type PostFilter = Scope & Facets & { limit?: number };
+type PostFilterKey = Scope & Facets & { limit?: number; today: string };
+
+/**
+ * Nadolazeće objave: događaji (koji još traju ili tek počinju) i samostalni pozivi (rok bez
+ * događaja), poredani po tome što je prvo. Rok prijave vezan uz događaj ne pojavljuje se
+ * zasebno, nego na kartici svog događaja.
+ */
+const listPostsCached = cachedQuery("objave", (k: PostFilterKey) => listPostsFresh(k, new Date(k.today)));
+
+export function listPosts(f: PostFilter = {}, now = new Date()): Promise<PostRow[]> {
+  return listPostsCached({ ...scopeKey(f), theme: f.theme, format: f.format, open: f.open || undefined, limit: f.limit, today: startOfToday(now).toISOString() });
+}
+
+async function listPostsFresh(f: PostFilter, today: Date): Promise<PostRow[]> {
+  const db = await getDb();
+  // Spremljeni rok prijave znači i spremljen događaj.
+  let itemIds = f.itemIds;
+  if (itemIds?.length) {
+    const parents = await db.select({ id: items.eventId }).from(items).where(and(inArray(items.id, itemIds), isNotNull(items.eventId)));
+    itemIds = [...new Set([...itemIds, ...parents.map((p) => p.id!)])];
+  }
+  const scope = scopeCondition({ ...f, itemIds });
+  if (scope === null) return [];
+  const upcoming = upcomingPost(today);
+  const open = f.open
+    ? or(
+        eq(items.kind, "deadline"),
+        // Događaj s rokom prijave koji još nije prošao (rok je redak iste tablice, pod imenom d).
+        sql`exists (select 1 from "items" as "d" where "d"."event_id" = ${items.id} and "d"."status" = 'published' and "d"."starts_at" >= ${ts(today)})`,
+      )
+    : undefined;
+  const main = await db
+    .select(itemColumns)
+    .from(items)
+    .innerJoin(communities, eq(items.communityId, communities.id))
+    .where(and(eq(items.status, "published"), scope, upcoming, open, ...facetConditions(f)))
+    .orderBy(asc(items.startsAt), asc(items.title))
+    .limit(f.limit ?? 150);
+  const eventIds = main.filter((r) => r.kind === "event").map((r) => r.id);
+  const deadlines = eventIds.length
+    ? await db
+        .select(itemColumns)
+        .from(items)
+        .innerJoin(communities, eq(items.communityId, communities.id))
+        .where(and(eq(items.status, "published"), eq(items.kind, "deadline"), inArray(items.eventId, eventIds)))
+        .orderBy(asc(items.startsAt))
+    : [];
+  // Ako događaj ima više rokova, prikazuje se prvi koji još nije prošao (inače zadnji).
+  const byEvent = new Map<string, ItemRow>();
+  for (const dl of deadlines) {
+    const current = byEvent.get(dl.eventId!);
+    if (!current || current.startsAt < today) byEvent.set(dl.eventId!, dl);
+  }
+  return main.map((item) => ({ item, deadline: item.kind === "event" ? (byEvent.get(item.id) ?? null) : null }));
+}
+
+/** Nadolazeća objava: događaj koji još traje ili tek počinje, ili samostalni poziv kojem rok nije prošao. */
+function upcomingPost(today: Date) {
+  return or(
+    and(eq(items.kind, "event"), gte(sql`coalesce(${items.endsAt}, ${items.startsAt})`, ts(today))),
+    and(eq(items.kind, "deadline"), isNull(items.eventId), gte(items.startsAt, ts(today))),
+  );
+}
+
+/** Koliko nadolazećih objava ima koja tema i koji format u opsegu (za filtre). */
+const facetCountsCached = cachedQuery("teme-formati", async (k: Scope & { today: string }) => {
   const scope = scopeCondition(k);
   if (scope === null) return [] as { key: string; n: number }[];
   const db = await getDb();
+  const today = new Date(k.today);
   const rows = await db
     .select({ tags: items.tags })
     .from(items)
@@ -234,8 +410,7 @@ const tagCountsCached = cachedQuery("oznake", async (k: Scope & { kind?: "event"
       and(
         eq(items.status, "published"),
         scope,
-        k.kind ? eq(items.kind, k.kind) : undefined,
-        gte(sql`coalesce(${items.endsAt}, ${items.startsAt})`, ts(new Date(k.from))),
+        upcomingPost(today),
       ),
     )
     .limit(3000);
@@ -244,12 +419,23 @@ const tagCountsCached = cachedQuery("oznake", async (k: Scope & { kind?: "event"
   return [...counts].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
 });
 
-export function listTagCounts(f: Scope & { kind?: "event" | "deadline" }, now = new Date()) {
-  return tagCountsCached({ communityIds: sorted(f.communityIds), anyTags: sorted(f.anyTags), itemIds: sorted(f.itemIds), kind: f.kind, from: startOfToday(now).toISOString() });
+/** Broj nadolazećih objava po temi i formatu. */
+export async function listFacetCounts(f: Scope, now = new Date()): Promise<{ themes: { key: string; n: number }[]; formats: { key: string; n: number }[] }> {
+  const all = await facetCountsCached({ ...scopeKey(f), today: startOfToday(now).toISOString() });
+  return { themes: all.filter((t) => isTheme(t.key)), formats: all.filter((t) => isFormat(t.key)) };
 }
 
-export function listUpcoming(f: Omit<ItemFilter, "from"> = {}, now = new Date()): Promise<ItemRow[]> {
-  return listItems({ ...f, from: startOfToday(now) });
+/** Rok prijave vezan uz događaj (za stranicu događaja). */
+export async function getDeadlineFor(eventId: string, now = new Date()): Promise<ItemRow | null> {
+  const db = await getDb();
+  const rows = await db
+    .select(itemColumns)
+    .from(items)
+    .innerJoin(communities, eq(items.communityId, communities.id))
+    .where(and(eq(items.status, "published"), eq(items.kind, "deadline"), eq(items.eventId, eventId)))
+    .orderBy(asc(items.startsAt));
+  const today = startOfToday(now);
+  return rows.find((r) => r.startsAt >= today) ?? rows.at(-1) ?? null;
 }
 
 const getItemCached = cachedQuery("stavka", (id: string) => getItemFresh(id, false));
@@ -280,18 +466,20 @@ export function listCommunities(now = new Date()): Promise<CommunityWithCount[]>
 
 async function listCommunitiesFresh(today: Date): Promise<CommunityWithCount[]> {
   const db = await getDb();
-  const upcoming = and(eq(items.status, "published"), gte(sql`coalesce(${items.endsAt}, ${items.startsAt})`, ts(today)));
+  // Broje se objave kao u feedu: rok vezan uz događaj nije zasebna objava.
+  const upcoming = and(eq(items.status, "published"), upcomingPost(today));
   // Dva neovisna upita idu usporedno (svaki svojom vezom).
   const [all, counts] = await Promise.all([
     db.select().from(communities).orderBy(asc(communities.name)),
     db.select({ communityId: items.communityId, n: count() }).from(items).where(upcoming).groupBy(items.communityId),
   ]);
   const byId = new Map(counts.map((c) => [c.communityId, Number(c.n)]));
-  // Tematske zajednice broje objave svih organizacija s njihovim oznakama.
+  // Tematske zajednice broje objave svih organizacija prema svojim temama i formatima.
   const topics = all.filter((c) => c.kind === "topic" && c.topicTags.length);
   const topicCounts = await Promise.all(
     topics.map(async (c) => {
-      const [row] = await db.select({ n: count() }).from(items).where(and(upcoming, hasAnyTag(c.topicTags)));
+      const rule = topicCondition(topicRule(c.topicTags));
+      const [row] = rule ? await db.select({ n: count() }).from(items).where(and(upcoming, rule)) : [{ n: 0 }];
       return [c.id, Number(row?.n ?? 0)] as const;
     }),
   );

@@ -60,6 +60,7 @@ export default function PublishPage() {
           <li>Mjesto ili poveznicu za praćenje.</li>
           <li>Rok prijave i poveznicu na prijavu, ako postoje.</li>
           <li>Jedan mail može sadržavati više događaja. Plakat u privitku (slika ili PDF) također se čita.</li>
+          <li>Plakat pošalji kao sliku (JPG ili PNG, uspravno, A5): prikazuje se uz objavu. PDF plakat se čita, ali se zasad ne prikazuje.</li>
         </ul>
         <h2>Ispravak i otkazivanje</h2>
         <p>

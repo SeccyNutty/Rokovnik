@@ -13,6 +13,8 @@ import { createTopicAction, setOrgRequestStatusAction, toggleItemAction } from "
 import { ItemTagsEditor } from "@/components/ItemTagsEditor";
 import { TagCheckboxes } from "@/components/TagCheckboxes";
 import { CommunitySettings } from "@/components/CommunitySettings";
+import { FeedStatsTable } from "@/components/FeedStatsTable";
+import { feedStats } from "@/lib/feed-stats";
 import { logoutAction, reprocessAction, testMailAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +58,7 @@ const FLASH: Record<string, { text: string; ok: boolean }> = {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ poruka?: string; n?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
-  const [requests, communities, rules, messages, items, held, managers, wanted] = await Promise.all([
+  const [requests, communities, rules, messages, items, held, managers, wanted, stats] = await Promise.all([
     listRequests("pending"),
     listCommunities(),
     listRules(),
@@ -65,6 +67,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     listHeldMessages(),
     listManagers(),
     listOrganizationRequests(),
+    feedStats(28),
   ]);
   const organizations = communities.filter((c) => c.kind !== "topic");
   const topics = communities.filter((c) => c.kind === "topic");
@@ -128,8 +131,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <label htmlFor="t-text">Tekst maila</label>
           <textarea id="t-text" name="text" required placeholder="Predavanje će se održati 15. 12. 2026. u 14:15 u dvorani A. Prijave do 10. 12. na https://…" />
         </div>
+        <div className="field">
+          <label htmlFor="t-plakat">Plakat (neobavezno)</label>
+          <input id="t-plakat" name="plakat" type="file" accept="image/jpeg,image/png,image/webp" />
+          <p className="small muted">JPG, PNG ili WebP do 4 MB, kao privitak pravog maila.</p>
+        </div>
         <SubmitButton pending="Obrađujem mail…">Pošalji testni mail</SubmitButton>
       </form>
+
+      <h2 id="izgled">Izgled feeda</h2>
+      <p className="note" style={{ marginTop: -6 }}>
+        Novi posjetitelji nasumično dobivaju popis ili objave; svatko može promijeniti izgled. Za odluku treba nekoliko tjedana i barem nekoliko stotina prikaza po izgledu.
+      </p>
+      <FeedStatsTable stats={stats} />
 
       <h2 id="zajednice">Zajednice organizacija ({organizations.length})</h2>
       {organizations.length === 0 ? (
@@ -187,18 +201,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <form action={createTopicAction} style={{ marginTop: 12 }}>
           <div className="field">
             <label htmlFor="topic-name">Ime</label>
-            <input id="topic-name" name="name" required maxLength={80} placeholder="Stipendije i potpore" />
+            <input id="topic-name" name="name" required maxLength={80} placeholder="Hackathoni" />
           </div>
           <div className="field">
             <label htmlFor="topic-slug">Adresa stranice (neobavezno)</label>
-            <input id="topic-slug" name="slug" maxLength={60} placeholder="stipendije" />
+            <input id="topic-slug" name="slug" maxLength={60} placeholder="hackathoni" />
           </div>
           <div className="field">
             <label htmlFor="topic-desc">Kratak opis (neobavezno)</label>
-            <input id="topic-desc" name="description" maxLength={400} placeholder="Sve stipendije i potpore na jednom mjestu." />
+            <input id="topic-desc" name="description" maxLength={400} placeholder="Svi hackathoni na jednom mjestu." />
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
-            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Oznake koje tema skuplja</span>
+            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Što tema skuplja: objave s jednom od odabranih tema i jednim od odabranih formata (prazna skupina = bilo koja)</span>
           </div>
           <TagCheckboxes name="topicTags" selected={[]} idPrefix="new-topic" />
           <SubmitButton pending="Stvaram…">Stvori temu</SubmitButton>

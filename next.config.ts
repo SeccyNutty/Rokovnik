@@ -31,6 +31,8 @@ const COMMON = [
 const nextConfig: NextConfig = {
   // PGlite (lokalna baza za razvoj) i postgres ne smiju biti bundlani.
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  // Testni mail iz administracije može nositi plakat (do 4 MB).
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [
       {

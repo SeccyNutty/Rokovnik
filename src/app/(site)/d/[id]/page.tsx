@@ -5,7 +5,7 @@ import { AddToCalendar } from "@/components/AddToCalendar";
 import { ItemDetail } from "@/components/ItemDetail";
 import { baseUrl } from "@/lib/base-url";
 import { eventSpan } from "@/lib/ics";
-import { getItem, toIcs, toView } from "@/lib/queries";
+import { getDeadlineFor, getItem, toIcs, toPostView, toView } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,12 @@ export default async function ItemPage({ params }: Props) {
   const [{ id }, origin] = await Promise.all([params, baseUrl()]);
   const row = await getItem(id);
   if (!row) notFound();
-  const item = toView(row, origin);
+  // Događaj i samostalni poziv prikazuju se kao objava (s prijavom); rok vezan uz događaj vodi na taj događaj.
+  const [deadline, parent] = await Promise.all([
+    row.kind === "event" ? getDeadlineFor(row.id) : Promise.resolve(null),
+    row.kind === "deadline" && row.eventId ? getItem(row.eventId) : Promise.resolve(null),
+  ]);
+  const item = parent ? toView(row, origin) : toPostView({ item: row, deadline }, origin);
   const span = eventSpan(toIcs(row));
   const jsonLd =
     row.kind === "event"
@@ -50,6 +55,11 @@ export default async function ItemPage({ params }: Props) {
         <Link href={`/z/${row.communitySlug}`}>{row.communityName}</Link>
       </div>
       <div className="paper paper--pad" style={{ padding: 22 }}>
+        {parent ? (
+          <p className="note" style={{ marginTop: 0 }}>
+            Rok prijave za događaj <Link href={`/d/${parent.id}`}>{parent.title}</Link>.
+          </p>
+        ) : null}
         <ItemDetail item={item} heading="h1" />
         <div style={{ marginTop: 22 }}>
           <AddToCalendar links={item.links} itemId={item.id} />

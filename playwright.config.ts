@@ -20,6 +20,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Izgled feeda se inače dodjeljuje nasumično; testovi zadano gledaju popis (06-izgled provjerava oba).
+    storageState: "e2e/izgled-popis.json",
     locale: "hr-HR",
     timezoneId: "Europe/Zagreb",
     trace: "retain-on-failure",

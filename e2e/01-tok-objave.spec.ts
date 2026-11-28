@@ -58,8 +58,12 @@ test("potvrda zajednice jednim klikom objavljuje mail na čekanju", async ({ pag
     await page.goto(`/z/${ORG.slug}`);
     await expect(page.getByRole("button", { name: new RegExp(LECTURE) }).first()).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 20_000 });
-  // Iz jednog maila nastaju događaj i rok prijave.
-  await expect(page.locator(".entry")).toHaveCount(2);
+  // Iz jednog maila nastaju događaj i rok prijave; feed ih pokazuje kao jednu objavu s rokom.
+  await expect(page.locator(".entry")).toHaveCount(1);
+  await expect(page.locator(".entry__reg")).toContainText("Prijave do");
+  // Mjesečni kalendar ima oba datuma.
+  await page.goto(`/z/${ORG.slug}?prikaz=mjesec&m=${future(15).month}`);
+  await page.locator(`.cell[href*="dan=${future(15).key}"]`).click();
   await expect(page.locator(".entry--rok")).toHaveCount(1);
 });
 
@@ -73,7 +77,7 @@ test("sljedeći mail iste organizacije objavljuje se bez potvrde", async ({ requ
   // Predmemorija se poništava pri objavi: nova stavka je vidljiva odmah.
   await page.goto(`/z/${ORG.slug}`);
   await expect(page.getByRole("button", { name: new RegExp(WORKSHOP) })).toBeVisible();
-  await expect(page.locator(".entry")).toHaveCount(3);
+  await expect(page.locator(".entry")).toHaveCount(2);
 });
 
 test("isti mail poslan dvaput ne stvara duplikate", async ({ request, page }) => {
@@ -83,7 +87,7 @@ test("isti mail poslan dvaput ne stvara duplikate", async ({ request, page }) =>
     text: `${WORKSHOP} odrzat ce se ${future(25).hr} u 16:00 u laboratoriju.`,
   });
   await page.goto(`/z/${ORG.slug}`);
-  await expect(page.locator(".entry")).toHaveCount(3);
+  await expect(page.locator(".entry")).toHaveCount(2);
 });
 
 test("mail bez datuma ne objavljuje ništa", async ({ request }) => {
@@ -124,7 +128,7 @@ test("testni mail iz administracije prolazi istu obradu", async ({ page }) => {
   await expect(page.locator(".flash--ok")).toContainText("obrađen i objavljen");
 });
 
-test("administrator stvara tematsku zajednicu i ispravlja oznake objave", async ({ page }) => {
+test("administrator stvara tematsku zajednicu i ispravlja teme objave", async ({ page }) => {
   await loginAdmin(page);
   const form = page.locator("form", { has: page.locator("#topic-name") });
   await form.getByLabel("Ime", { exact: true }).fill(TOPIC.name);
@@ -133,12 +137,13 @@ test("administrator stvara tematsku zajednicu i ispravlja oznake objave", async 
   await form.getByRole("button", { name: "Stvori temu" }).click();
   await expect(page.locator(".flash--ok")).toContainText("Tematska zajednica je stvorena");
 
-  // Oznake predavanja: AI (ovdje pravila) je dodijelio "Predavanje"; dodajemo "Karijera i praksa".
+  // Predavanje: pravila su dodijelila format "Predavanje" i temu "STEM"; dodajemo temu "Poduzetništvo i karijera".
   const row = page.locator("table").last().locator("tr").filter({ has: page.getByRole("link", { name: LECTURE, exact: true }) });
   await expect(row.locator("summary")).toContainText("Predavanje");
+  await expect(row.locator("summary")).toContainText("STEM");
   await row.locator("summary").click();
-  await row.getByLabel("Karijera i praksa").check();
-  await row.getByRole("button", { name: "Spremi oznake" }).click();
+  await row.getByLabel("Poduzetništvo i karijera").check();
+  await row.getByRole("button", { name: "Spremi" }).click();
   await expect(page.locator(".flash--ok")).toContainText("Spremljeno");
-  await expect(page.locator("table").last().locator("tr").filter({ has: page.getByRole("link", { name: LECTURE, exact: true }) }).locator("summary")).toContainText("Karijera i praksa");
+  await expect(page.locator("table").last().locator("tr").filter({ has: page.getByRole("link", { name: LECTURE, exact: true }) }).locator("summary")).toContainText("Poduzetništvo i karijera");
 });

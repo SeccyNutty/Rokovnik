@@ -1,7 +1,7 @@
 import { cleanSubject, stripForwardHeader } from "../sender";
 import { addDays, dateKey, isValidDateKey } from "../time";
 import type { ExtractedItem, ExtractionInput, ExtractionResult } from "./types";
-import { guessTags } from "../tags";
+import { guessFormat, guessThemes } from "../tags";
 
 /**
  * Izvlačenje bez AI-ja, prema pravilima. Koristi se kad ANTHROPIC_API_KEY nije
@@ -116,7 +116,7 @@ export async function extractWithRules(input: ExtractionInput): Promise<Extracti
     online_url: null,
     organizer: null,
     category: "other" as const,
-    tags: guessTags(`${subject}\n${body}`),
+    themes: guessThemes(`${subject}\n${body}`),
     confidence: 0.4,
   };
 
@@ -131,6 +131,8 @@ export async function extractWithRules(input: ExtractionInput): Promise<Extracti
       end_time: eventHit.end,
       location,
       registration_url: registrationUrl ?? null,
+      format: guessFormat(`${subject}\n${body}`, "event"),
+      event_index: null,
     });
   }
   const seen = new Set<string>();
@@ -146,6 +148,9 @@ export async function extractWithRules(input: ExtractionInput): Promise<Extracti
       end_time: null,
       location: null,
       registration_url: registrationUrl ?? null,
+      // Rok u mailu s događajem smatramo prijavom na taj događaj (događaj je uvijek prvi).
+      format: eventHit ? items[0].format : guessFormat(`${subject}\n${body}`, "deadline"),
+      event_index: eventHit ? 0 : null,
     });
   }
   return { items, extractor: "pravila" };

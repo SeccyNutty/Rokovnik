@@ -1,5 +1,5 @@
 import { dateKey, timeKey, WEEKDAYS_LONG, weekdayOfKey } from "../time";
-import { TAGS, TAG_KEYS } from "../tags";
+import { FORMAT_KEYS, FORMATS, THEME_KEYS, THEMES } from "../tags";
 import { parseExtractedItems, type ExtractionInput, type ExtractionResult } from "./types";
 
 /** Izvlačenje događaja i rokova iz maila pomoću Claude API-ja (strukturirani izlaz preko alata). */
@@ -21,7 +21,9 @@ Pravila:
 - Piši jezikom maila. Ukloni osobne brojeve telefona i potpise, osim službenog kontakta za događaj.
 - Proslijeđeni mail obradi prema izvornoj poruci, ne prema bilješci onoga tko prosljeđuje.
 - Otkazan događaj ne vraćaj.
-- tags: 1 do 3 oznake teme s popisa ispod (ključ lijevo). Biraj prema sadržaju, ne prema organizaciji. Rok prijave na događaj dobiva iste oznake kao događaj. Popis: ${TAGS.map((t) => `${t.key} (${t.label})`).join(", ")}.
+- Rok prijave na događaj iz istog maila: u polju event_index navedi redni broj tog događaja u listi items (prvi je 0). Rok koji nije vezan uz događaj (stipendija, natječaj, razmjena, EU poziv) ima event_index null.
+- themes: 1 ili 2 teme s popisa (ključ lijevo), prema sadržaju, ne prema organizaciji: ${THEMES.map((t) => `${t.key} (${t.label})`).join(", ")}.
+- format: točno jedan s popisa: ${FORMATS.map((t) => `${t.key} (${t.label})`).join(", ")}. "prijava" je samo za poziv bez događaja (stipendija, natječaj, razmjena, EU poziv). Rok prijave na događaj dobiva iste teme i format kao događaj.
 - confidence 0–1: koliko si siguran u datum i vrijeme.`;
 
 const TOOL = {
@@ -47,10 +49,12 @@ const TOOL = {
             online_url: { type: ["string", "null"] },
             registration_url: { type: ["string", "null"] },
             organizer: { type: ["string", "null"] },
-            tags: { type: "array", items: { type: "string", enum: [...TAG_KEYS] }, maxItems: 3 },
+            themes: { type: "array", items: { type: "string", enum: [...THEME_KEYS] }, minItems: 1, maxItems: 2 },
+            format: { type: "string", enum: [...FORMAT_KEYS] },
+            event_index: { type: ["integer", "null"], description: "Za rok prijave na događaj: redni broj tog događaja u items (od 0), inače null." },
             confidence: { type: "number" },
           },
-          required: ["kind", "title", "summary", "description", "start_date", "tags", "confidence"],
+          required: ["kind", "title", "summary", "description", "start_date", "themes", "format", "confidence"],
         },
       },
     },

@@ -27,7 +27,13 @@ let counter = 0;
 /** Šalje mail u sustav istim putem kao pravi ulaz: potpisan zahtjev na /api/inbound/generic. */
 export async function sendMail(
   request: APIRequestContext,
-  mail: { from: string; subject: string; text: string; auth?: { spf?: string; dkim?: string; dmarc?: string } | null },
+  mail: {
+    from: string;
+    subject: string;
+    text: string;
+    auth?: { spf?: string; dkim?: string; dmarc?: string } | null;
+    attachments?: { filename: string; contentType: string; data: string }[];
+  },
   signature?: string,
 ) {
   // Zadano: pošiljatelj je dokazan (DMARC), kao kod pravog maila uredno postavljene domene.

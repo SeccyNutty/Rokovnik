@@ -1,6 +1,6 @@
 # Visenda: stanje i plan
 
-Stanje: 22. 11. 2026. Objavljeno na https://rokovnikhr.netlify.app (Netlify + Supabase + Resend + Claude API). Nakon promjene imena na Netlifyju adresa je https://visenda.netlify.app (DEPLOY.md, korak 8).
+Stanje: 28. 11. 2026. Objavljeno na https://rokovnikhr.netlify.app (Netlify + Supabase + Resend + Claude API). Nakon promjene imena na Netlifyju adresa je https://visenda.netlify.app (DEPLOY.md, korak 8).
 
 **Ime:** Visenda, lat. „ono što vrijedi posjetiti” (ranije Rokovnik, prije toga Publish.me).
 
@@ -59,13 +59,18 @@ Oznake u tablicama:
 | Javni JSON API (`/api/v1/…`) | Lokalno | samo čitanje, CORS otvoren |
 | Obični iframe (`/ugradi/<zajednica>`) | Lokalno | |
 
-### Teme i pretraga
+### Feed, teme i pretraga
 
 | Funkcija | Stanje | Napomena |
 |---|---|---|
-| Oznake na objavama (19 tema), AI ih dodjeljuje, ispravak u administraciji | Lokalno | postojeće objave dobile su oznaku iz stare kategorije |
-| Filtar „Tema” u kalendaru, oznake u opisu događaja | Lokalno | |
-| Tematske zajednice (npr. „Stipendije” iz svih organizacija) | Lokalno | stvara ih administrator; nijedna još nije stvorena |
+| Feed objava: događaj i njegov rok prijave na jednoj kartici, poziv bez događaja zasebno, redoslijed po prvom datumu | Lokalno | kalendari i pretplate i dalje imaju oba datuma |
+| Dva izgleda feeda (Popis, Objave) i mjesečni kalendar, nasumična dodjela 50/50 novim posjetiteljima | Lokalno | izbor se pamti kolačićem bez identifikatora |
+| Kartica Objave: plakat (A5) ili logo, datum, vrijeme, mjesto, prijava (rok ili „nema prijave”), poveznica | Lokalno | logo organizacije zasad je znak Visende |
+| Plakat iz privitka (JPG, PNG, WebP), smanjen i spremljen u bazu | Lokalno | PDF plakati se ne prikazuju; testni mail u administraciji može nositi plakat |
+| Mjerenje izgleda: prikazi, posjetitelji, otvaranja, klikovi na prijavu, prelasci; `/admin` → *Izgled feeda* | Lokalno | anonimno, zapisi 90 dana |
+| Teme (9, objava ima 1–2) i formati (11, objava ima jedan, uključujući „Prijava”) | Lokalno | stare oznake prevedene automatski pri migraciji |
+| Filtri: tema, format, otvorene prijave | Lokalno | |
+| Tematske zajednice: jedna od tema I jedan od formata (npr. „Hackathoni”, „STEM radionice”) | Lokalno | stvara ih administrator |
 | Pretraga zajednica i zahtjev „Zatraži da se pridruži” | Lokalno | mail administratoru za 1., 3., 10., 25. … zahtjev |
 
 ### Računi
@@ -89,7 +94,7 @@ Oznake u tablicama:
 | Predmemorija javnih upita s poništavanjem pri objavi | Lokalno | drugo otvaranje stranice: 0 upita prema bazi |
 | Traka napretka pri navigaciji, gumbi s trenutnom reakcijom | Lokalno | |
 | Keepalive (GitHub Actions) | Lokalno | treba varijablu `SITE_URL` u GitHubu |
-| Testovi: 78 testova logike, 65 testova u pregledniku, smoke provjera | Lokalno | `pnpm test`, `pnpm test:e2e`, `pnpm smoke <adresa>` |
+| Testovi: 88 testova logike, 73 testa u pregledniku, smoke provjera | Lokalno | `pnpm test`, `pnpm test:e2e`, `pnpm smoke <adresa>` |
 | Test točnosti čitanja: 27 mailova, 36 stavki | Lokalno | `pnpm tocnost`; osnovna razina bez AI-ja 53 % stavki, AI još nije izmjeren |
 | CI na GitHubu (lint, tipovi, testovi, build, e2e) | Lokalno | |
 
@@ -114,7 +119,8 @@ Napravljeno: predmemorija upita s trenutnim poništavanjem (1., 3.), usporedni u
 2. **Google prijava** (DEPLOY.md, korak 7) i `APP_URL` na Netlifyju.
 3. **Test točnosti**: `pnpm tocnost` (izravno), zatim `pnpm tocnost posalji` i `provjeri` na objavljenoj stranici. Ako je točnost slaba na nekoj vrsti mailova, popravljamo upute AI-ju i ponavljamo.
 4. **Regija funkcija i keepalive** (DEPLOY.md, „Brzina”).
-5. **Stvori prve tematske zajednice** u `/admin` → *Tematske zajednice* (npr. Stipendije, Natječaji i EU fondovi, Cjeloživotno obrazovanje).
+5. **Stvori prve tematske zajednice** u `/admin` → *Tematske zajednice* (npr. „Hackathoni” = format Hackathon, „Prijave i stipendije” = format Prijava, „STEM” = tema STEM).
+   Zatim pošalji probni mail s plakatom (JPG ili PNG) i provjeri karticu u izgledu Objave.
 6. **Provjeri DMARC domene `fsb.unizg.hr`.** Ako ga nema, okružnice poslane izravno s FSB-a čekat će ručnu odluku; tada za tu zajednicu uključi blažu provjeru ili ih prosljeđuj sa svoje adrese.
 
 ### Prije razgovora s FSB-om
@@ -137,7 +143,10 @@ Napravljeno: predmemorija upita s trenutnim poništavanjem (1., 3.), usporedni u
 16. Predmemorija stranica na CDN-u kad promet naraste.
 17. Model prihoda (sponzori; besplatno za organizacije koje ne zarađuju).
 18. Obavijest mailom onima koji su tražili organizaciju, kad se ona pridruži (adrese se već spremaju).
-19. **Statistika za organizacije**: pregledi, jedinstveni posjetitelji, povratnici, klikovi na prijavu. Razrada je u odjeljku [Plan: statistika za organizacije](#plan-statistika-za-organizacije). Samo bilježenje vrijedi uključiti ranije od prikaza, jer se pregledi ne mogu naknadno izbrojiti.
+19. **Statistika za organizacije**: pregledi, jedinstveni posjetitelji, povratnici, klikovi na prijavu. Razrada je u odjeljku [Plan: statistika za organizacije](#plan-statistika-za-organizacije). Temelj već postoji: mjerenje izgleda feeda bilježi otvaranja objava i klikove na prijavu po objavi (`feed_events`), anonimno.
+20. **Logotipi organizacija**: organizacija ga postavlja u `/organizacija`; dotad kartice koriste znak Visende.
+21. **PDF plakati kao slika** (pretvorba prve stranice) i plakati izvan baze (Supabase Storage) kad ih bude više od nekoliko stotina.
+22. **Odluka o izgledu feeda** nakon pilota: usporediti otvaranja po prikazu u `/admin` → *Izgled feeda*.
 
 ## Plan: statistika za organizacije
 

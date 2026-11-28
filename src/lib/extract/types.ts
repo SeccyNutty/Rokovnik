@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cleanTags } from "../tags";
+import { cleanFormat, cleanThemes, type FormatKey, type ThemeKey } from "../tags";
 
 export const CATEGORIES = [
   "lecture",
@@ -30,7 +30,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 const nullable = z.string().trim().nullish().transform((v) => (v ? v : null));
 
 /** Jedna stavka onako kako je vraća izvlačenje (AI ili pravila). Datumi su lokalni, Europe/Zagreb. */
-export const ExtractedItemSchema = z.object({
+const ExtractedItemBase = z.object({
   kind: z.enum(["event", "deadline"]),
   title: z.string().trim().min(3).max(140),
   summary: z.string().trim().max(400).default(""),
@@ -44,12 +44,24 @@ export const ExtractedItemSchema = z.object({
   registration_url: nullable,
   organizer: nullable,
   category: z.enum(CATEGORIES).catch("other"),
-  /** Oznake (teme) iz src/lib/tags.ts; nepoznate se odbacuju. */
-  tags: z.unknown().transform((v) => cleanTags(v)).catch([]),
+  /** Teme (1–2) i format iz src/lib/tags.ts; nepoznate vrijednosti se odbacuju. */
+  themes: z.unknown().optional(),
+  format: z.unknown().optional(),
+  /** Stari oblik (prije tema i formata): jedan popis oznaka. */
+  tags: z.unknown().optional(),
+  /** Za rok prijave na događaj iz istog odgovora: redni broj tog događaja (od 0). */
+  event_index: z.number().int().min(0).max(19).nullish().catch(null),
   confidence: z.number().min(0).max(1).catch(0.5),
 });
 
-export type ExtractedItem = z.infer<typeof ExtractedItemSchema>;
+export const ExtractedItemSchema = ExtractedItemBase.transform(({ themes, format, tags, event_index, ...rest }) => ({
+  ...rest,
+  themes: cleanThemes(themes ?? tags) as ThemeKey[],
+  format: (cleanFormat(format) ?? cleanFormat(tags)) as FormatKey | null,
+  event_index: event_index ?? null,
+}));
+
+export type ExtractedItem = z.output<typeof ExtractedItemSchema>;
 
 export const ExtractionSchema = z.object({ items: z.array(z.unknown()).max(20) });
 
