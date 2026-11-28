@@ -42,7 +42,7 @@ Oznake u tablicama:
 
 | Funkcija | Stanje | Napomena |
 |---|---|---|
-| Popis po danima i mjesec, filtar sve / događaji / rokovi | Produkcija | mobitel i računalo |
+| Popis po danima i mjesec | Produkcija | mobitel i računalo; filtri su sada tema, format i otvorene prijave (vidi niže) |
 | Opis događaja, „Dodaj u moj kalendar” (Google, Outlook, Microsoft 365, Apple/.ics) | Produkcija | |
 | „Dodaj u Moj kalendar” i „Zaprati zajednicu” (traže račun; gost dobiva poziv na prijavu) | Lokalno | nakon prijave radnja je već izvršena |
 | Moj kalendar vezan uz račun, na svim uređajima | Lokalno | zamijenio je izbor spremljen na uređaju |
@@ -195,7 +195,7 @@ Prijava se odvija na obrascu organizatora, pa je Visenda ne vidi. Mogućnosti, o
 
 ## Poznata ograničenja
 
-- Widget prikazuje jednu zajednicu (više zajednica u jednom widgetu nije potrebno).
+- Widget prikazuje jednu zajednicu (više zajednica u jednom widgetu nije potrebno) i i dalje radi sa zasebnim stavkama (događaji i rokovi), a ne s objavama.
 - Lažni Google za testove radi samo lokalno; prava prijava ne može se automatski testirati bez Google računa.
 - Besplatni Supabase pauzira bazu nakon 7 dana bez prometa (keepalive to sprječava).
 - Obrada jednog maila traje nekoliko sekundi (AI); s velikim PDF-om dulje.
