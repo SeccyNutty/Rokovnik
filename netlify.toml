@@ -2,6 +2,8 @@
 [build]
   command = "pnpm db:migrate && pnpm build"
   publish = ".next"
+  # Commit koji mijenja samo dokumentaciju ili testove ne objavljuje stranicu (štedi kredite).
+  ignore = "bash scripts/netlify-ignore.sh"
 
 [build.environment]
   NODE_VERSION = "22"

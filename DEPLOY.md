@@ -164,6 +164,14 @@ Kôd je već preimenovan. Vanjske usluge treba uskladiti ručno, ovim redom, jer
 
 Kolačići prijave imaju nova imena, pa se svi (i administrator) jednom moraju ponovno prijaviti.
 
+## Krediti na Netlifyju
+
+Besplatni plan ima 300 kredita mjesečno, a svaka objava nove verzije stranice troši 15 (oko 20 objava mjesečno). Objave događaja mailom nisu objave stranice: to su podaci u bazi i troše tek djeliće kredita.
+
+- **Dokumentacija i testovi ne objavljuju stranicu.** `netlify.toml` → `ignore` pokreće `scripts/netlify-ignore.sh`: ako commit mijenja samo `.md` datoteke, `tocnost/`, `e2e/`, `tests/`, `.github/` ili skripte za testiranje, build se preskače (u popisu objava piše *Canceled*) i ne troši kredite.
+- **Nakon promjene varijabli** pokreni **Deploys → Trigger deploy → Clear cache and deploy project**. Takav build se uvijek radi, i kad je zadnji commit bio samo dokumentacija. Više promjena varijabli skupi u jednu objavu.
+- **Potrošnja:** Netlify → tim → *Usage*. Kad krediti potroše, stranica se pauzira do novog ciklusa; tada pomaže plan Personal (9 $ mjesečno, 1.000 kredita).
+
 ## 9. Plakati i izgled feeda
 
 Ništa se ne postavlja: migracija baze izvršava se sama pri deployu (nove tablice za plakate i mjerenje, teme i formati umjesto starih oznaka).
